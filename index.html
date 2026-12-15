@@ -478,7 +478,7 @@ const subjects=['자율 학습','국어','수학','영어','과학','사회','�
 const routes={home:['grid','종합 현황'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
 function readRoute(){const h=location.hash.slice(1);return Object.hasOwn(routes,h)?h:'home'}
 let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',projFilter='전체',saved=true;
-const storeKey='luna1205:v1'+(hosted?'':'-portable');
+let storeKey='luna1205:v1'+(hosted?'':'-portable');
 function load(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function remember(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{return false}}
 const blankTimer=(subject='자율 학습',task='')=>({subject,task,segments:[],started:0});
