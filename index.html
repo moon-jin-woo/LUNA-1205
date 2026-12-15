@@ -514,6 +514,21 @@ let local=load(storeKey,null);
 let state=valid(local?.data)?local.data:fresh(),version=local?.version||'',dirty=!!local?.dirty,disconnected=false,syncing=false,conflict=false,syncAgain=false;
 let cache=load(storeKey+':cache',{weather:{'대구':initialCache.weather},quotes:Object.fromEntries(initialCache.quotes.map(q=>[q.code,q]))});
 let fetching=0,weatherError=false,quoteError=false;
+const PRICE_INTERVAL=60_000;
+let nextPriceCheck=0,priceTimeout=0;
+function planPriceCheck(){
+ clearTimeout(priceTimeout);
+ if(document.hidden)return;
+ priceTimeout=setTimeout(()=>{
+   if(!document.hidden)refreshFeeds(false);
+ },Math.max(0,nextPriceCheck-Date.now()));
+}
+function showPriceTimer(){
+ const counter=$('#priceTimer');
+ if(!counter)return;
+ const seconds=Math.max(0,Math.ceil((nextPriceCheck-Date.now())/1000));
+ counter.textContent=fetching?'조회 중':!navigator.onLine?'오프라인':'다음 조회 '+seconds+'초 후';
+}
 const popup=$('#modal');
 let toastTimeout;
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('visible'),3400)}
@@ -556,6 +571,7 @@ const taskList=d=>state.tasks.filter(x=>x.date===d).sort((a,b)=>Number(a.done)-N
 const upcoming=()=>state.events.filter(e=>e.date>=day).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
 const taskById=id=>state.tasks.find(x=>x.id===id);
 function clockTick(){
+ showPriceTimer();
  const now=Date.now();
  if(today(now)!==day){let n=today(now);if(planDay===day)planDay=n;if(calDay===day)calDay=n;if(reference===day)reference=n;day=n;if(!popup.open)render();return}
  const time=iso(now).slice(11,19);
@@ -594,6 +610,11 @@ function replaceFeeds(){
  if((page==='market'||page==='weather')&&!editorFocused()&&!popup.open)render();
 }
 async function refreshFeeds(force=true){
+ if(document.hidden && !force)return;
+ const started=Date.now();
+ const checkPrices=force || started>=nextPriceCheck;
+ if(checkPrices)nextPriceCheck=started+PRICE_INTERVAL;
+ planPriceCheck();
  const s=state.settings,city=s.city,ids=[...core,...s.watch],jobs=[];
  const w=cache.weather[city];
  if(force||!w||Date.now()-w.stamp>=900000){
@@ -603,26 +624,88 @@ async function refreshFeeds(force=true){
    cache.weather[city]=next;weatherError=false
   }catch{weatherError=true}})());
  }
- const due=ids.filter(k=>force||!cache.quotes[k]||Date.now()-cache.quotes[k].stamp>=300000);
- if(hosted&&due.length){
-  jobs.push((async()=>{try{
-   const data=await getJSON('/api/prices?ids='+encodeURIComponent(due.join(',')),18000);
-   if(!Array.isArray(data))throw Error();
-   for(const q of data)if(ids.includes(q.code))cache.quotes[q.code]=q;
-   quoteError=data.length<due.length;
-  }catch{quoteError=true}})());
+ const due=checkPrices?ids:[];
+ const server=priceServer();
+ const stocks=due.filter(k=>k!=='FX_USDKRW');
+ if(server && stocks.length) {
+   jobs.push(Promise.all(stocks.map(async k=>{
+     try {
+       const q=await requestPrice(k,server);
+       if(server===priceServer()) cache.quotes[k]=q;
+     } catch {
+       if(server===priceServer() && cache.quotes[k]) cache.quotes[k].failed=true;
+     }
+   })));
  }
- if(!hosted&&due.includes('FX_USDKRW'))jobs.push((async()=>{try{
-  const fx=await getJSON('https://api.frankfurter.dev/v2/rates?base=USD&quotes=KRW');
-  const q=fx[0];if(q?.rate>0&&q.date>=cache.quotes.FX_USDKRW.date.slice(0,10))cache.quotes.FX_USDKRW={code:'FX_USDKRW',name:'원·달러',date:q.date,price:q.rate,change:null,curve:[],stamp:Date.now(),source:'Frankfurter'};
- }catch{quoteError=true}})());
+ if(due.includes('FX_USDKRW')) jobs.push((async()=>{
+   try {
+     const [q]=await getJSON('https://api.frankfurter.dev/v2/rates?base=USD&quotes=KRW');
+     if(!(q?.rate>0) || !q.date || q.date<cache.quotes.FX_USDKRW?.date?.slice(0,10)) throw Error();
+     cache.quotes.FX_USDKRW={code:'FX_USDKRW',name:'원·달러',date:q.date,
+       price:q.rate,change:null,curve:[],stamp:started,source:'Frankfurter'};
+   } catch {
+     if(cache.quotes.FX_USDKRW) cache.quotes.FX_USDKRW.failed=true;
+   }
+ })());
  if(!jobs.length)return;
  fetching++;$('#header [data-a="refresh"]')?.classList.add('spin');
  await Promise.allSettled(jobs);fetching--;
+ quoteError=ids.some(k=>priceOld(cache.quotes[k]));
  remember(storeKey+':cache',cache);
  if(!fetching)$('#header [data-a="refresh"]')?.classList.remove('spin');
  replaceFeeds();
- if(force)toast(weatherError||quoteError?'일부 정보는 마지막으로 받은 값입니다.':hosted?'기상 정보와 시세를 갱신했습니다.':'기상 정보와 환율을 확인했습니다. 지수는 저장 시세입니다.')
+ if(force) toast(weatherError||quoteError?'일부 정보는 저장본이거나 조회 대기 중입니다.':'기상 정보와 시세를 갱신했습니다.');
+}
+
+function priceServer(){return load('luna1205:priceServer','')}
+function priceOld(q){
+ return !q || q.failed || (!q.viaAPI && !q.source) || Date.now()-q.stamp>=2*PRICE_INTERVAL;
+}
+async function requestPrice(code,server=priceServer()){
+ if(!server) throw Error('시세 API를 먼저 연결하세요.');
+ const q=await getJSON(server+'?code='+encodeURIComponent(code)+'&v=60',12000);
+ if(q?.code!==code || !Number.isFinite(q.price) || q.price<=0 ||
+    typeof q.date!=='string' || !Number.isFinite(q.stamp)) throw Error('시세 형식 오류');
+ return {code,name:markets[code]||String(q.name||code),price:q.price,
+   change:Number.isFinite(q.change)?q.change:null,date:q.date,stamp:q.stamp,
+   curve:Array.isArray(q.curve)?q.curve.filter(Number.isFinite).slice(-14):[],
+   pre:q.pre===true,viaAPI:true};
+}
+
+async function copyMarketWorker(){
+ const source=$('#priceWorkerSource').textContent.trim()+'\n';
+ try{
+  await navigator.clipboard.writeText(source);
+  toast('Worker 코드를 복사했습니다.');
+ }catch{
+  const area=$('#workerCopyFallback');
+  if(!area)return;
+  area.hidden=false;area.value=source;area.focus();area.select();
+  toast('선택한 코드를 Ctrl+C로 복사하세요.');
+ }
+}
+function connectPrices(){
+ const help=`<p class="hint">처음 연결할 때 아래 코드를 복사해 본인의 Cloudflare Worker에 배포하세요. 기존 Worker도 1분 갱신용 코드로 교체하세요.</p>
+   <div class="row wrap">${btn('worker-copy','Worker 코드 복사','file','minor')}
+   <a class="source" href="https://dash.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare 열기</a></div>
+   <textarea hidden readonly id="workerCopyFallback" rows="4" aria-label="복사할 Worker 코드"></textarea>
+   ${location.protocol==='file:'?'<p class="hint">Worker 연결은 GitHub Pages에 올린 LUNA-1205에서 진행하세요.</p>':''}`;
+ modal('시세 API 연결',help+input('본인의 Worker 주소','url',priceServer(),'url',
+   'required placeholder="https://…workers.dev"'),'연결 확인 및 저장',async(f,form)=>{
+   if(location.protocol==='file:')throw Error('GitHub Pages에 올린 대시보드에서 연결하세요.');
+   const u=new URL(f.url);
+   if(u.protocol!=='https:' || !u.hostname.endsWith('.workers.dev') || u.port ||
+      u.username || u.password || u.pathname!=='/' || u.search || u.hash)
+     throw Error('본인 Worker의 기본 HTTPS 주소를 입력하세요.');
+   const server=u.origin+'/';
+   let q;
+   try {q=await requestPrice('KOSPI',server)}
+   catch {throw Error('코스피 조회 실패. Worker 주소와 배포 상태를 확인하세요.')}
+   if(!form.isConnected || !popup.open)return;
+   if(!remember('luna1205:priceServer',server)) throw Error('기기 저장을 허용하세요.');
+   cache.quotes.KOSPI=q;
+   popup.close();render();refreshFeeds(true);
+ });
 }
 
 function drawStars(){
@@ -708,11 +791,11 @@ function spark(q){
 }
 const cash=(v,k)=>v.toLocaleString('ko-KR',{minimumFractionDigits:/^\d{6}$/.test(k)?0:2,maximumFractionDigits:2});
 function quoteRow(k,detail=false){
- const q=cache.quotes[k],direction=q?.change>0?'up':q?.change<0?'dn':'neutral',txt=Number.isFinite(q?.change)?(q.change>0?'+':'')+q.change.toFixed(2)+'%':'—',stale=q&&(Date.now()-q.stamp>1800000||!hosted&&!q.source);
- return `<div class="quoteLine ${detail?'detailed':''}"><button data-a="quote:${k}" class="quote ${direction}"><span>${esc(q?.name||markets[k]||k)}${detail?`<small>${esc(q?.date?.slice(0,10)||'조회 대기')}${stale?' · 저장본':''}</small>`:''}</span><span>${q?spark(q):''}</span><b>${q?cash(q.price,k):'—'}</b><em>${txt}</em></button>${detail&&!core.includes(k)?ib('unwatch:'+k,'관심 종목 해제','close'):''}</div>`
+ const q=cache.quotes[k],direction=q?.change>0?'up':q?.change<0?'dn':'neutral',txt=Number.isFinite(q?.change)?(q.change>0?'+':'')+q.change.toFixed(2)+'%':'—',stale=priceOld(q);
+ return `<div class="quoteLine ${detail?'detailed':''}"><button data-a="quote:${k}" class="quote ${direction}"><span>${esc(q?.name||markets[k]||k)}${detail?`<small>${esc(q?.date?.slice(0,10)||'조회 대기')}${q?.pre?' · 장&nbsp;전':''}${q&&stale?' · 저장본':''}</small>`:''}</span><span>${q?spark(q):''}</span><b>${q?cash(q.price,k):'—'}</b><em>${txt}</em></button>${detail&&!core.includes(k)?ib('unwatch:'+k,'관심 종목 해제','close'):''}</div>`
 }
 function financeRows(){
- const quotes=core.map(k=>cache.quotes[k]).filter(Boolean),stamp=Math.min(...quotes.map(x=>x.stamp)),stale=!hosted||quoteError||Date.now()-stamp>1800000;
+ const quotes=core.map(k=>cache.quotes[k]).filter(Boolean),stamp=Math.min(...quotes.map(x=>x.stamp)),stale=core.some(k=>priceOld(cache.quotes[k]));
  return head('trend','금융 시장',btn('go:market','상세 보기','','textbtn'))+`<div class="quotes">${core.map(k=>quoteRow(k)).join('')}</div><div class="feedNote">${stale?'저장 시세':'최근 조회'} · ${quotes.length?brief(today(stamp))+' '+hm(stamp):'조회 중'}<span>지연 가능</span></div>`
 }
 function dashboard(){
@@ -793,11 +876,22 @@ function weatherPage(){
  <a class="source" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · <a class="source" href="https://atmosphere.copernicus.eu/" target="_blank" rel="noopener">CAMS</a></section></div>`
 }
 function marketPage(){
- const s=state.settings;
- return `<div class="stack"><section class="card">${head('trend','주가지수와 환율',btn('refresh','새로고침','refresh','minor'))}<div class="quotes">${core.map(k=>quoteRow(k,true)).join('')}</div>
- <p class="hint">${!hosted?'단독 파일은 저장된 지수와 온라인 조회가 가능한 환율을 표시합니다. 각 지수를 누르면 제공처의 최신 시세를 확인할 수 있습니다.':quoteError?'일부 조회에 실패해 이전 시세를 표시합니다.':'5분마다 조회하며 시세가 지연될 수 있습니다.'} 항목을 선택하면 거래 기준 시각과 출처를 볼 수 있습니다. 그래프는 최근 거래일의 가격 추이입니다.</p></section>
- <section class="card">${head('grid','관심 종목',hosted?btn('watch','종목 추가','plus','minor'):'')}${s.watch.map(k=>quoteRow(k,true)).join('')||empty('trend','등록된 관심 종목이 없습니다.',hosted?'국내 종목 코드 또는 미국 주식 기호로 추가하세요.':'관심 종목 자동 조회에는 별도 서버 연결이 필요합니다.')}
- </section></div>`
+ const s=state.settings, api=priceServer();
+ return `<div class="stack"><section class="card">
+ ${head('trend','주가지수와 환율',btn('refresh','새로고침','refresh','minor'))}
+ <div class="quotes">${core.map(k=>quoteRow(k,true)).join('')}</div>
+ <p class="hint">${!api?'시세 API를 연결하면 1분마다 주가와 지수를 조회합니다.':
+   quoteError?'일부 시세를 받지 못했습니다. 저장본의 거래일을 확인하세요.':
+   '이 탭을 보고 있을 때 1분마다 조회합니다. 시세는 지연될 수 있습니다.'}</p>
+ <div class="row wrap" style="justify-content:space-between;gap:10px">
+ ${btn('price-api',api?'API 주소 변경':'시세 API 연결','link','minor')}
+ ${api?'<span id="priceTimer" class="hint" style="color:var(--mint);font-variant-numeric:tabular-nums"></span>':''}
+ </div>
+ </section><section class="card">
+ ${head('grid','관심 종목',api?btn('watch','종목 추가','plus','minor'):'')}
+ ${s.watch.map(k=>quoteRow(k,true)).join('')||
+   empty('trend','등록된 관심 종목이 없습니다.',api?'국내 종목 코드 또는 미국 주식 기호를 추가하세요.':'시세 API를 먼저 연결하세요.')}
+ </section></div>`;
 }
 function settingsPage(){
  const s=state.settings;
@@ -971,7 +1065,7 @@ function watchDialog(){
  modal('관심 종목 추가',sel('거래소','exchange',[['','한국거래소'],['.O','나스닥'],['.N','뉴욕 증권거래소']],'')+input('종목 코드','code','','text','maxlength="8" required placeholder="국내 6자리 또는 미국 영문 기호"'),'조회 후 추가',async(f,form)=>{
   const id=f.code.toUpperCase()+f.exchange;if(!validStock(id))throw Error('거래소와 종목 코드를 확인하세요.');
   if(list.includes(id))throw Error('이미 등록된 종목입니다.');
-  let q;try{q=(await getJSON('/api/prices?ids='+encodeURIComponent(id),17000))[0]}catch{}
+  let q;try{q=await requestPrice(id)}catch{}
   if(!form.isConnected||!popup.open)return;
   if(!q||q.code!==id)throw Error('시세를 찾지 못했습니다. 코드를 확인하거나 잠시 후 다시 시도하세요.');
   cache.quotes[id]=q;remember(storeKey+':cache',cache);list.push(id);popup.close();commit('관심 종목을 추가했습니다.')
@@ -1115,6 +1209,8 @@ function action(cmd){
   case 'alerts':alerts();break;
   case 'sync-status':if(conflict)resolveConflict();else go('settings');break;
   case 'quote':quoteDetail(k);break;
+  case 'price-api':connectPrices();break;
+  case 'worker-copy':copyMarketWorker();break;
   case 'watch':watchDialog();break;
   case 'unwatch':state.settings.watch=state.settings.watch.filter(c=>c!==k);commit('관심 종목에서 해제했습니다.');break;
   case 'backup':backup();break;
@@ -1153,11 +1249,15 @@ window.addEventListener('storage',e=>{
  if(popup.open||editorFocused()||syncing){if(hosted&&JSON.stringify(other.data)!==JSON.stringify(state)){conflict=true;status()}return}
  state=other.data;version=other.version;dirty=other.dirty;render();
 });
-window.addEventListener('offline',status);window.addEventListener('online',()=>{sync();refreshFeeds(false);status()});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){clockTick();sync();refreshFeeds(false)}});
+window.addEventListener('offline',status);
+window.addEventListener('online',()=>{sync();nextPriceCheck=0;refreshFeeds(false);status()});
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){clearTimeout(priceTimeout);return}
+ clockTick();sync();refreshFeeds(false);
+});
 render();sync();refreshFeeds(false);
 setInterval(clockTick,1000);
-setInterval(()=>{if(!document.hidden){sync();if(!fetching)refreshFeeds(false);if(page==='analysis'&&state.timer.started&&!popup.open)render()}},60000);
+setInterval(()=>{if(!document.hidden){sync();if(page==='analysis'&&state.timer.started&&!popup.open)render()}},60000);
 
 /* Font license notices
 Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
@@ -2259,6 +2359,78 @@ ${esc(makeRules())}
   toast("Firebase 연결 실패 · 기기 저장 모드를 유지합니다.");
 
 }
+</script>
+<script id="priceWorkerSource" type="text/plain">
+const site = "https://moon-jin-woo.github.io";
+const headers = { "Access-Control-Allow-Origin": site };
+const names = { KOSPI:"코스피", KOSDAQ:"코스닥", ".IXIC":"나스닥", ".INX":"S&P 500" };
+const number = v => v == null || v === "" ? NaN : Number(String(v).replaceAll(",", ""));
+
+async function read(url, timeout=6500) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeout), redirect:"manual" });
+  if (!r.ok) throw Error();
+  const data = await r.json();
+  return data.result ?? data;
+}
+
+// 이전 거래일 데이터는 당일 시세와 분리하여 보관합니다.
+async function pastCloses(path, key, day, ctx) {
+  const cache = caches.default;
+  const series = key + "&history=" + day;
+  const old = await cache.match(series);
+  if (old) return old.json();
+  const hist = await read(path + "price?pageSize=14&page=1", 3500);
+  const values = (Array.isArray(hist) ? hist : [])
+    .filter(row => row?.localTradedAt?.slice(0,10) < day)
+    .map(row => number(row.closePrice)).filter(n => Number.isFinite(n) && n > 0)
+    .slice(0,13).reverse();
+  if (values.length) {
+    ctx.waitUntil(cache.put(series, Response.json(values, {
+      headers:{"Cache-Control":"public, max-age=1800"}
+    })));
+  }
+  return values;
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    const code = url.searchParams.get("code");
+    if (req.method !== "GET" || url.pathname !== "/") return new Response(null, {status:404});
+    if (!code) return Response.json({service:"LUNA-1205", status:"ok", refreshSeconds:60}, {headers});
+    if (req.headers.get("Origin") !== site) return new Response(null, {status:403});
+    const index = Object.hasOwn(names, code);
+    if (!index && !/^(?:\d{6}|[A-Z]{1,6}(?:-[A-Z])?\.[ON])$/.test(code))
+      return new Response(null, {status:400, headers});
+
+    const key = url.origin + "/v2/quote?code=" + encodeURIComponent(code);
+    const cache = caches.default;
+    const saved = await cache.match(key);
+    if (saved) return saved;
+
+    const base = /^(KOS|\d)/.test(code)
+      ? "https://m.stock.naver.com/api/" : "https://api.stock.naver.com/";
+    const path = base + (index ? "index/" : "stock/") + code + "/";
+    try {
+      const b = await read(path + "basic");
+      const price = number(b.closePrice);
+      const date = String(b.localTradedAt || "");
+      if (b.reutersCode !== code || !Number.isFinite(price) || price <= 0 ||
+          !/^\d{4}-\d\d-\d\d/.test(date)) throw Error();
+      const pre = b.marketStatus === "PREOPEN";
+      const curve = await pastCloses(path, key, date.slice(0,10), ctx).catch(() => []);
+      if (!pre || curve.at(-1) !== price) curve.push(price);
+      const out = Response.json({
+        code, price, date, curve, pre, name:names[code] || b.stockName || code,
+        change:pre ? null : number(b.fluctuationsRatio), stamp:Date.now()
+      }, { headers:{...headers, "Cache-Control":"public, max-age=45"} });
+      ctx.waitUntil(cache.put(key, out.clone()));
+      return out;
+    } catch {
+      return new Response(null, {status:502, headers});
+    }
+  }
+};
 </script>
 </body>
 </html>
