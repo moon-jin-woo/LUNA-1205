@@ -372,7 +372,7 @@ footer{display:flex;align-items:center;gap:9px;margin-top:21px}
 body.on-home{background:#0c0c0c}
 #sidebar,#backdrop{display:none!important}
 #shell{margin:0!important}
-#header{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:1fr auto 1fr;height:var(--bar);background:linear-gradient(180deg,#585858 0%,#353535 37%,#191919 75%,#0d0d0d 100%);border-bottom:1px solid #72654a77;box-shadow:0 2px 12px #0002;padding:0 var(--edge);gap:8px;color:var(--gold)}
+#header{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:1fr auto 1fr;height:var(--bar);background:#000;border-bottom:0;box-shadow:0 3px 10px #aaa3;padding:0 var(--edge);gap:8px;color:var(--gold)}
 .moon-brand{display:inline-flex;align-items:center;gap:.5vw;white-space:nowrap;color:#f8c341;width:max-content;line-height:1;font:400 clamp(18px,2vw,34px)/1 var(--digits);letter-spacing:-.02em}
 .moon-brand svg{width:1.22em;height:1.22em}
 .moon-brand:hover,.top-link:hover,.top-link:focus-visible{color:#ffe5a0}
@@ -434,7 +434,7 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .space-title .long span:first-child{font-size:.66em;line-height:2}
 .space-title .very-long span:first-child{font-size:.49em;line-height:2.73}
 .space-title .small-timer{position:absolute;left:50%;transform:translateX(-50%);top:109%}
-.moon-card{top:43.2%;bottom:7.7%;border:1px solid #b59118b8;border-radius:calc(3.35 * var(--dv));background:linear-gradient(180deg,#08080858,#0c0c0c48);display:flex;flex-direction:column;min-height:0;padding:0 calc(1.85 * var(--dv)) calc(1.85 * var(--dv));overflow:hidden;box-shadow:inset 0 0 30px #0000000a}
+.moon-card{top:43.2%;bottom:7.7%;border:1px solid #b59118b8;border-radius:calc(3.35 * var(--dv) / 3);background:linear-gradient(180deg,#08080858,#0c0c0c48);display:flex;flex-direction:column;min-height:0;padding:0 calc(1.85 * var(--dv)) calc(1.85 * var(--dv));overflow:hidden;box-shadow:inset 0 0 30px #0000000a}
 .moon-card-head{display:flex;position:relative;align-items:center;justify-content:center;min-height:25%;flex:none;margin:0 0 calc(.6 * var(--dv))}
 .moon-card-head h2{display:block;font:600 clamp(15px,calc(1.7 * var(--dv)),30px)/1.3 LunaRound,LunaUI,sans-serif;letter-spacing:.075em}
 .moon-card-head button{padding:.35em .2em}
@@ -496,7 +496,7 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
  .lunar-market{grid-row:3;height:auto;justify-self:center;padding:10px 14px;background:#10101082;border-radius:18px;border:1px solid #ffffff22}
  .space-price{font-size:14px;grid-template-columns:minmax(0,1fr) auto 5.3em;padding:3px 0}
  .space-stamp{font-size:11px;min-height:22px}
- .moon-card{min-height:192px;border-radius:26px;padding:0 16px 16px}
+ .moon-card{min-height:192px;border-radius:calc(26px / 3);padding:0 16px 16px}
  .moon-card-head{min-height:50px;margin-bottom:1px}
  .moon-card-head h2{font-size:16px}
  .space-list{max-height:255px;min-height:105px}
@@ -582,6 +582,24 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .otherGrid .setting span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .otherGrid .setting b{flex:none}
 @media(max-width:420px){.otherGrid .quote{gap:4px;font-size:12px}.otherGrid .quote span:nth-child(2){display:none}.otherGrid .quote{grid-template-columns:1fr auto 5em}.otherGrid .wxStats b{font-size:12px}}
+
+.space-nav{grid-template-columns:repeat(3,minmax(0,1fr));width:clamp(258px,26vw,414px);gap:clamp(6px,.85vw,16px)}
+.space-nav .top-link{height:clamp(31px,2.75vw,42px);border:1px solid #d9af42;border-radius:0;background:transparent;box-shadow:none;font-size:clamp(14px,1.08vw,18px);white-space:nowrap}
+.space-nav .top-link:is(:hover,:focus-visible,.is-current){background:transparent;color:#fff2bc;border-color:#ffda67;box-shadow:none}
+.shelf{margin-top:26px}
+.shelf h2{display:flex;align-items:center;gap:10px;font-size:1.15rem}
+.shelf h2 svg{color:var(--gold-hi)}
+.shelf h2 small{font-size:.82rem;color:#bcb9af;font-weight:400}
+.volumes,.bareShelf{--height:222px;--pitch:calc(var(--height) + 42px);display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));column-gap:16px;grid-auto-rows:var(--height);row-gap:42px;padding:26px 14px 16px;background:repeating-linear-gradient(to top,#07070700 0,#08080899 7px,#28282b 8px,#494849 14px,#868176 15px,#292929 16px,transparent 48px,transparent var(--pitch))}
+.bareShelf{display:flex;min-height:142px;gap:14px;align-items:center;justify-content:center;color:var(--muted);font-size:.95rem;flex-wrap:wrap;text-align:center;padding-bottom:34px}
+.volume{width:100%;max-width:162px;justify-self:center;min-width:0;position:relative;border-radius:5px 3px 2px 5px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr 51px auto;justify-items:center;align-items:center;padding:19px 16px 16px 25px;color:#ead4a1;background:linear-gradient(90deg,#0007,transparent 3%,#fff1 5%,#0005 7%,#fff2 8%,transparent 10%),linear-gradient(135deg,#fff1,transparent 52%,#0003),var(--tone);box-shadow:inset 1px 1px 2px #fff4,inset -2px -3px 4px #0004,5px 2px 7px #0008;transition:transform .18s}
+.volume:before{content:"";position:absolute;inset:9px 8px 9px 14%;border:1px solid #ead4a159}
+.volume:hover,.volume:focus-visible{transform:translateY(-6px)}
+.volume strong{font-size:1.18rem;color:#fffbef;line-height:1.38;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.volume svg{width:78px}
+.coverType,.coverFoot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:.82rem;letter-spacing:.04em}
+@media(max-width:760px){.space-nav{width:clamp(174px,42vw,255px);gap:5px}.space-nav .top-link{font-size:12px;height:32px}.volumes{grid-template-columns:repeat(auto-fill,minmax(125px,1fr));column-gap:12px;padding-inline:4px;--height:196px}.volume{max-width:145px}.volume strong{font-size:1.05rem}}
+@media(max-width:440px){.space-nav{width:168px;gap:4px}.space-nav .top-link{font-size:11px}.libraryHead button{font-size:12px;padding:0 7px}.libraryHead button svg{display:none}.libraryHead h1{font-size:18px}}
 </style>
 </head>
 <body>
@@ -720,9 +738,9 @@ const dow=d=>new Date(d+'T00:00:00Z').getUTCDay(),days=['일','월','화','수',
 function elapsedText(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')}
 function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/60)+'시간'+(min%60?' '+(min%60)+'분':''):min?min+'분':ms>0?Math.floor(ms/1000)+'초':'0분'}
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
-const routes={other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
-function readRoute(){const h=location.hash.slice(1);return Object.hasOwn(routes,h)?h:'home'}
-let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',projFilter='전체',saved=true;
+const routes={other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],archive:['folder','아카이브'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
+function readRoute(){const h=location.hash.slice(1);if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
+let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
 function load(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function remember(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{return false}}
@@ -747,7 +765,8 @@ function valid(d){
    if(key==='logs'&&(!Number.isSafeInteger(x.ms)||x.ms<=0||x.ms>DAY))return false;
    if(key==='events'&&(!kinds.includes(x.kind)||!str(x.time,5)||(x.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time))))return false;
    if(key==='projects'&&(!phases.includes(x.phase)||!Number.isInteger(x.progress)||x.progress<0||x.progress>100||(x.date&&!isDate(x.date))))return false;
-   if(key==='docs'&&x.attachment){
+   if(key==='docs'&&x.phase!=null&&!['진행 중','완료'].includes(x.phase))return false;
+  if(key==='docs'&&x.attachment){
     const a=x.attachment;if(!/^[0-9-]{5,48}$/.test(a.id)||!str(a.name,250)||!['account','device'].includes(a.location)||!Number.isSafeInteger(a.size)||a.size<=0||a.size>20971520)return false;
    }
    if(key==='docs'&&(!str(x.url,2048)||(x.url&&!safeURL(x.url))))return false;
@@ -855,15 +874,10 @@ const moonMark='<svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d=
 function headerHTML(){
  const section=['overview','plan','analysis','calendar'].includes(page)?'overview':
    ['weather','market','settings'].includes(page)?'other':page;
- const entry=(k,label,sym,panel='')=>{
-  const current=section===k;
-  const props=panel?'data-a="drop:'+k+'" aria-expanded="false" aria-controls="menu-'+k+'"':'data-a="go:'+k+'"';
-  return `<div class="top-item"><button type="button" class="top-link${current?' is-current':''}" ${props} aria-label="${label}">${icon(sym)}<span>${label}</span></button>${panel?`<div id="menu-${k}" class="space-pop" hidden>${panel}</div>`:''}</div>`;
- };
+ const entry=(k,label)=>`<div class="top-item"><button type="button" class="top-link${section===k?' is-current':''}" data-a="go:${k}" ${section===k?'aria-current="page"':''}>${label}</button></div>`;
  return `<a class="moon-brand" aria-label="LUNA-1205 홈" href="#home">${moonMark}<span>LUNA-1205</span></a>
  <nav class="space-nav" aria-label="기본 메뉴">
- ${entry('overview','학습','book')}${entry('archive','아카이브','archiveBox')}
- ${entry('projects','프로젝트','projectFolder')}${entry('other','기타','four')}</nav>
+ ${entry('overview','학습')}${entry('archive','아카이브')}${entry('other','기타')}</nav>
  <button type="button" class="space-quick" data-a="quick" aria-label="빠른 추가">${icon('plus',19)}<span>빠른 추가</span></button>`;
 }
 function closeMenus(restore=false){
@@ -904,10 +918,10 @@ function render(){
  const prevScroll=$$('.space-list').map(x=>x.scrollTop);
  document.body.classList.toggle('on-home',home);
  $('#header').innerHTML=headerHTML();
- const top=home||page==='overview'||page==='other'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
+ const top=home||page==='overview'||page==='other'||page==='archive'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
  ${(state.timer.started||timerMs()>0)?'<button type="button" class="small-timer" data-a="go-timer"><span class="timerValue"></span></button>':''}
  ${ib('refresh','정보 새로고침','refresh',fetching?'spin':'',19)}${ib('go:settings','시스템 설정','settings','',20)}</div></div>`;
- main.innerHTML=top+({home:spaceHome,other:otherPage,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,projects:projectsPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
+ main.innerHTML=top+({home:spaceHome,other:otherPage,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
  if(home)$$('.space-list').forEach((x,i)=>{x.scrollTop=prevScroll[i]||0});
  status();clockTick();drawStars();
 }
@@ -1236,18 +1250,40 @@ function calendarPage(){
  ${state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time)).map(eventRow).join('')||'<p class="hint">일정이 없습니다.</p>'}
  <div class="line"></div>${head('tasks','학습 과업',btn('cal-task','과업','plus','minor'))}${taskList(calDay).map(taskRow).join('')||'<p class="hint">등록된 과업이 없습니다.</p>'}</section>${scheduleMini()}</div></div>`
 }
-function projectsPage(){
- const items=state.projects.filter(x=>projFilter==='전체'||x.phase===projFilter);
- return `<div class="stack"><div class="split filters">${switcher(['전체',...phases],projFilter,'projfilter')}${btn('new:projects','프로젝트 추가','plus','primary')}</div><div class="tiles">${items.map(x=>`<section class="card project">
- ${head('flask',esc(x.title),ib('edit:projects:'+x.id,'프로젝트 편집','edit'))}<div class="split">${tag(x.phase)}<small>${x.date?esc(x.date)+' · '+dDay(x.date):'기한 없음'}</small></div>
- <p>${esc(x.note||'연구 내용을 편집해 기록하세요.')}</p><div class="split"><small>진행률</small><b>${x.progress}%</b></div><div class="bar"><i style="width:${x.progress}%"></i></div><div class="row wrap mt">${btn('project-task:'+x.id,'과업 만들기','plus','minor')}${btn('project-note:'+x.id,'자료 기록','file','textbtn')}</div></section>`).join('')}</div>
- ${!items.length?`<section class="card roomy">${empty('flask',projFilter==='전체'?'첫 탐구 프로젝트를 등록하세요.':'해당하는 프로젝트가 없습니다.','주제, 기한, 진척도와 탐구 과정을 한곳에 기록하세요.',btn('new:projects','프로젝트 추가','plus','minor'))}</section>`:''}</div>`
+function archivePage(){
+ return `<div class="page-head studyHead libraryHead"><h1>아카이브</h1><div class="row">${btn('new:projects','프로젝트 추가','plus','primary')}${btn('new:docs','자료 추가','plus')}</div></div>
+ <input type="search" id="search" placeholder="제목, 과목, 내용 또는 링크 검색" aria-label="아카이브 검색" value="${esc(filter)}">
+ <div id="documents">${docList()}</div>`
 }
 function docList(){
- const docs=state.docs.filter(d=>[d.title,d.subject,d.note,d.url,d.attachment?.name].join(' ').toLowerCase().includes(filter.toLowerCase()));
- return docs.length?docs.map(d=>`<div class="listRow doc">${icon(d.url?'link':'file',21)}<button data-a="edit:docs:${d.id}" class="flex"><b>${esc(d.title)}</b><small>${esc(d.subject)} · ${d.date} ${d.attachment?' · '+esc(d.attachment.name):d.note?' · '+esc(d.note.slice(0,65)):''}</small></button>${d.attachment?ib('file:'+d.id,'첨부파일 받기 · '+d.attachment.name,'save'):''}${d.url?`<a class="minor" href="${esc(safeURL(d.url))}" target="_blank" rel="noopener noreferrer">자료 열기</a>`:''}${ib('edit:docs:'+d.id,'자료 편집','edit')}</div>`).join(''):empty('folder',filter?'일치하는 자료가 없습니다.':'아직 보관한 자료가 없습니다.','노트, 파일, Google 드라이브 링크를 추가하세요.')
+ const query=filter.trim().toLowerCase();
+ const all=['projects','docs'].flatMap(key=>state[key].map(x=>({key,x,done:key==='projects'?x.phase==='완료'||x.progress===100:x.phase!=='진행 중'})))
+ .filter(({key,x})=>[entity[key],x.title,x.subject,x.note,x.url,x.attachment?.name].join(' ').toLowerCase().includes(query));
+ return [false,true].map(done=>{
+  const items=all.filter(item=>item.done===done);
+  return `<section class="shelf"><h2>${icon(done?'archiveBox':'book',19)}${done?'완료':'진행 중'} <small>${items.length}권</small></h2>
+  ${items.length?`<div class="volumes">${items.map(bookCover).join('')}</div>`:`<div class="bareShelf">${query?'검색 결과가 없습니다.':done?'완료한 프로젝트와 자료가 여기에 보관됩니다.':'진행 중인 프로젝트와 자료가 없습니다.'}${query?'':btn(done?'new:docs':'new:projects',done?'자료 추가':'프로젝트 추가','plus','minor')}</div>`}</section>`
+ }).join('')
 }
-function archivePage(){return `<section class="card">${head('folder','학습 자료와 노트',btn('new:docs','자료 추가','plus','minor'))}<input type="search" id="search" placeholder="제목, 과목, 내용 또는 링크 검색" aria-label="자료 검색" value="${esc(filter)}"><div id="documents">${docList()}</div></section>`}
+function bookCover({key,x,done}){
+ const project=key==='projects',tone=['#374665','#365551','#663943','#524060','#67482f','#364655'][Array.from(x.title).reduce((v,c)=>v+c.codePointAt(0),0)%6];
+ return `<button class="volume" style="--tone:${tone}" data-a="volume:${key}:${x.id}" title="${esc(x.title)}">
+ <span class="coverType">${project?'프로젝트':esc(x.subject)+' · 자료'}</span>
+ <strong>${esc(x.title)}</strong>
+ <svg aria-hidden="true" viewBox="0 0 100 48" fill="none" stroke="currentColor"><circle cx="50" cy="24" r="15"/><path d="M50 9a15 15 0 0 1 0 30q15-15 0-30Z" fill="currentColor" opacity=".45"/><ellipse cx="50" cy="24" rx="36" ry="8" transform="rotate(-21 50 24)"/><circle cx="21" cy="15" r="1.5" fill="currentColor"/><path d="M79 29v10m-5-5h10M27 6v6m-3-3h6"/></svg>
+ <span class="coverFoot">${project?(done?'완료 · 100%':esc(x.phase)+' · '+x.progress+'%'):esc(x.date)}</span></button>`
+}
+function openBook(key,id){
+ const x=state[key]?.find(item=>item.id===id);if(!x)return;
+ const project=key==='projects';
+ modal(entity[key],`<h3 style="overflow-wrap:anywhere">${esc(x.title)}</h3>
+ <div class="row wrap">${tag(project?x.phase:x.subject)}<small>${project?x.progress+'% · '+(x.date?'목표일 '+x.date:'기한 없음'):esc(x.phase||'완료')+' · '+x.date}</small></div>
+ ${project?`<div class="bar"><i style="width:${x.progress}%"></i></div>`:''}
+ <p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.note||'')}</p>
+ <div class="row wrap">${btn('edit:'+key+':'+id,'편집','edit','primary')}
+ ${project?btn('project-task:'+id,'과업 만들기','plus')+btn('project-note:'+id,'자료 기록','file'):(x.url?`<a class="minor" href="${esc(safeURL(x.url))}" target="_blank" rel="noopener noreferrer">자료 열기</a>`:'')+(x.attachment?btn('file:'+id,'첨부파일 받기','save'):'')}</div>
+ ${!project&&x.attachment?`<small style="overflow-wrap:anywhere">${esc(x.attachment.name)}</small>`:''}`)
+}
 function forecastStrip(){
  const d=weatherPoint()?.daily;
  if(!d?.time?.length)return btn('go:weather','기상 정보 자세히 보기','next','textbtn');
@@ -1387,7 +1423,7 @@ function edit(key,id='',prefill={}){
    body+=subjectField(x.subject)+dates(x.date||((page==='analysis'&&reference<day)?reference:day))+`<div class="formPair">${input('학습 시간 (분)','minutes',x.ms?Math.floor(sec/60):'','number','min="0" max="1440" required')}${input('초','seconds',sec%60,'number','min="0" max="59" required')}</div>`+note(x.note);break;
   }
   case 'projects':body+=dates(x.date||'',true)+`<div class="formPair">${sel('상태','phase',phases,x.phase)}${input('진행률 (%)','progress',x.progress||0,'number','min="0" max="100" required')}</div>`+note(x.note,'연구 내용과 다음 단계');break;
-  case 'docs':body+=subjectField(x.subject)+input('자료 주소 (선택)','url',x.url||'','url','maxlength="2048" placeholder="https://drive.google.com/…"')+note(x.note,'노트')+(x.attachment?'<p class="hint">첨부파일 · '+esc(x.attachment.name)+'</p>':'<label>파일 첨부 (선택, 최대 20MB)<input name="attach" type="file"></label><small>'+(hosted?'개인 계정에':'현재 기기의 브라우저에')+' 저장합니다. 백업 파일에는 첨부파일의 이름과 참조 정보만 포함됩니다.</small>')+'<a href="https://drive.google.com/" rel="noopener" target="_blank" class="source">Google 드라이브 열기</a>';break;
+  case 'docs':body+=sel('상태','phase',['진행 중','완료'],x.phase||'완료')+subjectField(x.subject)+input('자료 주소 (선택)','url',x.url||'','url','maxlength="2048" placeholder="https://drive.google.com/…"')+note(x.note,'노트')+(x.attachment?'<p class="hint">첨부파일 · '+esc(x.attachment.name)+'</p>':'<label>파일 첨부 (선택, 최대 20MB)<input name="attach" type="file"></label><small>'+(hosted?'개인 계정에':'현재 기기의 브라우저에')+' 저장합니다. 백업 파일에는 첨부파일의 이름과 참조 정보만 포함됩니다.</small>')+'<a href="https://drive.google.com/" rel="noopener" target="_blank" class="source">Google 드라이브 열기</a>';break;
  }
  modal(entity[key]+(id?' 편집':' 추가'),body,id?'저장':'추가',async(f,form)=>{
   if(!f.title||('subject' in f&&!f.subject))throw Error('제목과 과목을 확인하세요.');
@@ -1395,7 +1431,7 @@ function edit(key,id='',prefill={}){
   const data={...f,id:id||uid()};
   if(key==='tasks'){data.done=orig?.done||false;data.minutes=+f.minutes;planDay=f.date;planFilter='전체'}
   if(key==='events')calDay=f.date;
-  if(key==='projects'){data.progress=f.phase==='완료'?100:+f.progress;if(data.progress===100)data.phase='완료';projFilter='전체'}
+  if(key==='projects'){data.progress=f.phase==='완료'?100:+f.progress;if(data.progress===100)data.phase='완료';filter=''}
   if(key==='docs'){
    if(f.url&&!safeURL(f.url))throw Error('http 또는 https 주소를 입력하세요.');
    const file=form.querySelector('[type=file]')?.files[0];delete data.attach;
@@ -1413,8 +1449,17 @@ function edit(key,id='',prefill={}){
    if(!(data.ms>0&&data.ms<=DAY))throw Error('1초 이상 24시간 이하로 입력하세요.');reference=f.date
   }
   if(orig)Object.assign(orig,data);else state[key].unshift(data);
-  popup.close();commit(entity[key]+(id?' 수정 완료':' 추가 완료'))
+  popup.close();commit(key==='projects'&&data.phase==='완료'?'아카이브의 완료 책장에 저장했습니다.':entity[key]+(id?' 수정 완료':' 추가 완료'))
  },id?ib('delete:'+key+':'+id,'삭제','remove','danger'):'');
+ if(key==='projects'){
+  const phase=popup.querySelector('[name=phase]'),pct=popup.querySelector('[name=progress]');
+  let previous=x.progress<100?x.progress:0;
+  phase.onchange=()=>{
+   if(phase.value==='완료'){if(+pct.value<100)previous=pct.value;pct.value=100}
+   else if(+pct.value===100)pct.value=previous;
+  };
+  pct.oninput=()=>{if(+pct.value===100)phase.value='완료';else if(phase.value==='완료')phase.value='진행 중'};
+ }
  if(key==='docs'&&!orig)popup.querySelector('[type=file]').onchange=e=>{
   const title=popup.querySelector('[name=title]');if(!title.value.trim()&&e.target.files[0])title.value=e.target.files[0].name.slice(0,120)
  };
@@ -1616,7 +1661,7 @@ function action(cmd){
   case 'cal-prev':case 'cal-next':calDay=shiftMonth(calDay,a==='cal-prev'?-1:1);render();break;
   case 'cal-now':calDay=day;render();break;
   case 'cal-task':edit('tasks','',{date:calDay});break;
-  case 'projfilter':projFilter=k;render();break;
+  case 'volume':openBook(k,id);break;
   case 'project-task':case 'project-note':{const project=state.projects.find(p=>p.id===k);edit(a==='project-task'?'tasks':'docs','',{title:project.title,date:day,subject:'연구',note:'프로젝트 · '+project.title});break}
   case 'refresh':if(fetching)return toast('새 정보를 가져오는 중입니다.');sync(true);refreshFeeds();break;
   case 'alerts':alerts();break;
