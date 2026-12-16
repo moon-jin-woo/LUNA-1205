@@ -563,6 +563,93 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 <input type="file" hidden id="restore" accept=".json,application/json">
 <input type="file" hidden id="importcal" accept=".ics,text/calendar">
 <noscript>이 대시보드를 사용하려면 자바스크립트를 켜 주세요.</noscript>
+<style>
+#gate::backdrop{background:#090909}
+#gate{border-color:#766134;margin:auto;width:min(380px,92vw)}
+#gate strong{color:#ffda76;letter-spacing:.08em}
+#gate h2{margin:16px 0 9px;font-size:22px}
+#gate p{color:#bcbcbc;font-size:14px;line-height:1.5}
+#gate input{display:block;width:100%;margin-top:12px;padding:12px;background:#101010;border:1px solid #555;border-radius:9px;color:white}
+#gate button{padding:10px 14px;border-radius:9px}
+#gate button[type=submit]{background:#ffdb6c;color:#151515;font-weight:bold}
+#gate output{display:block;color:#ff9985;margin:12px 0}
+#gate footer{display:flex;justify-content:flex-end;gap:10px}
+</style>
+<dialog closedby="none" id="gate" aria-labelledby="gateTitle"><form>
+<strong>LUNA-1205</strong><h2 id="gateTitle"></h2>
+<p>이 브라우저에서만 적용되는 화면 잠금입니다. Google 로그인과 별개이며, 저장된 기록은 암호화되지 않습니다.</p>
+<div></div><output role="alert"></output>
+<footer><button type="button">취소</button><button type="submit"></button></footer>
+</form></dialog>
+<script>
+(()=>{
+ const gate=document.getElementById('gate'),form=gate.querySelector('form'),fields=form.querySelector('div'),error=form.querySelector('output'),back=form.querySelector('button'),ok=form.querySelector('[type=submit]');
+ const key='luna1205.screenLock.v1';
+ let locked=false,busy=false;
+ async function derive(value,salt){
+   const bytes=new TextEncoder();
+   const base=await crypto.subtle.importKey('raw',bytes.encode(value),'PBKDF2',false,['deriveBits']);
+   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes.encode(salt),iterations:600000,hash:'SHA-256'},base,256);
+   return btoa(String.fromCharCode(...new Uint8Array(bits)));
+ }
+ function show(start){
+   let saved;
+   try{saved=localStorage.getItem(key)}catch{}
+   if(start&&saved==='skip')return;
+   const active=!!saved&&saved!=='skip';
+   locked=start&&active;
+   const title=locked?'잠금 해제':active?'비밀번호 변경':'비밀번호 설정';
+   gate.querySelector('h2').textContent=title;
+   ok.textContent=locked?'잠금 해제':'저장 후 잠금';
+   back.hidden=locked;
+   back.textContent=start?'나중에':'취소';
+   error.textContent='';
+   fields.replaceChildren();
+   function input(name,label){
+     const el=document.createElement('input');
+     el.type='password';el.required=true;el.name=name;el.placeholder=label;el.setAttribute('aria-label',label);
+     el.autocomplete=name==='old'?'current-password':'new-password';
+     fields.append(el);return el;
+   }
+   const old=active&&input('old',locked?'비밀번호':'현재 비밀번호');
+   const fresh=!locked&&input('fresh','새 비밀번호 (8자 이상)');
+   const repeat=!locked&&input('repeat','새 비밀번호 확인');
+   back.onclick=()=>{if(locked||busy)return;if(start)try{localStorage.setItem(key,'skip')}catch{}gate.close()};
+   form.onsubmit=async e=>{
+     e.preventDefault();e.stopPropagation();
+     if(busy)return;
+     busy=true;ok.disabled=true;error.textContent='확인 중입니다.';
+     try{
+       const value=fresh.value,confirmation=repeat.value;
+       if(active){
+         const record=JSON.parse(saved);
+         if(await derive(old.value,record.salt)!==record.hash){error.textContent='비밀번호가 일치하지 않습니다.';return}
+       }
+       if((localStorage.getItem(key)||null)!==saved){location.reload();return}
+       if(!locked){
+         if(value.trim().length<8){error.textContent='비밀번호를 8자 이상 입력해 주세요.';return}
+         if(value!==confirmation){error.textContent='새 비밀번호 두 칸을 동일하게 입력해 주세요.';return}
+         const salt=crypto.randomUUID(),hash=await derive(value,salt);
+         localStorage.setItem(key,JSON.stringify({salt,hash}));
+         show(true);return;
+       }
+       fields.replaceChildren();gate.close();
+     }catch{error.textContent='브라우저 저장 권한과 HTTPS 연결을 확인해 주세요.'}
+     finally{busy=false;ok.disabled=false}
+   };
+   if(!gate.open)gate.showModal();
+   fields.firstChild.focus();
+ }
+ gate.oncancel=e=>{e.preventDefault();back.click()};
+ gate.onclose=()=>{if(!gate.open)fields.replaceChildren()};
+ document.addEventListener('click',e=>{
+   if(e.target.closest('[data-a="screen-pass"]')){
+     e.preventDefault();e.stopImmediatePropagation();closeMenus();show(false);
+   }
+ },true);
+ show(true);
+})();
+</script>
 <script>
 'use strict';
 const hosted=false;
@@ -803,7 +890,7 @@ function headerHTML(){
  const study=item('go:overview','학습 현황','grid')+item('go:plan','학습 계획','tasks')+
    item('go-timer','집중 타이머','stop')+item('go:analysis','학습 분석','chart')+item('go:calendar','일정 관리','calendar');
  const other=item('go:weather','날씨','weather')+item('go:market','주식','trend')+
-   '<hr>'+item('alerts','알림','bell')+item('refresh','새로고침','refresh')+item('go:settings','시스템 설정','settings')+
+   '<hr>'+item('alerts','알림','bell')+item('refresh','새로고침','refresh')+item('screen-pass','비밀번호 설정','settings')+item('go:settings','시스템 설정','settings')+
    '<button type="button" id="status" data-a="sync-status"></button>';
  return `<a class="moon-brand" aria-label="LUNA-1205 홈" href="#home">${moonMark}<span>LUNA-1205</span></a>
  <nav class="space-nav" aria-label="기본 메뉴">
@@ -1209,7 +1296,7 @@ function marketPage(){
 function settingsPage(){
  const s=state.settings;
  const item=(name,action,label)=>`<button class="listRow setting" data-a="${action}"><b>${name}</b><span>${esc(label)}</span>${icon('next',17)}</button>`;
- return `<div class="cols equal"><div class="stack"><section class="card">${head('settings','개인 설정')}${item('운영자','profile',s.name)}${item('하루 학습 목표','goal',duration(s.goal*60000))}${item('기상 지역','city',s.city)}<div class="listRow split">기준 시간대 <span>한국 표준시 (UTC+9)</span></div></section>
+ return `<div class="cols equal"><div class="stack"><section class="card">${head('settings','개인 설정')}${item('screen-pass','비밀번호 설정','화면 잠금')}${item('운영자','profile',s.name)}${item('하루 학습 목표','goal',duration(s.goal*60000))}${item('기상 지역','city',s.city)}<div class="listRow split">기준 시간대 <span>한국 표준시 (UTC+9)</span></div></section>
  <section class="card">${head('grid','화면 구성')}${[['showWeather','기상 현황'],['showMarket','금융 시장']].map(([k,name])=>`<label class="listRow split">${name}<input type="checkbox" class="toggle" data-pref="${k}" ${s[k]?'checked':''}></label>`).join('')}</section></div>
  <div class="stack"><section class="card">${head('cloud','데이터와 백업')}<p class="hint">${!hosted?'이 브라우저에만 기록을 저장합니다. 파일을 옮기거나 브라우저 데이터를 지우기 전에 백업하세요.':conflict?'기기와 온라인 저장본이 다릅니다. 백업 후 사용할 기록을 선택하세요.':disconnected?'연결이 끊겨 기기에 보관 중입니다. 다시 연결하면 동기화를 시도합니다.':'개인 기록을 이 기기에 저장하고 로그인한 계정에 동기화합니다. 단독 HTML과는 백업 파일로 기록을 옮길 수 있습니다.'}</p>
  <small class="backupHint">백업에는 학습 기록과 설정이 포함됩니다. 첨부파일 원본은 별도로 보관하세요.</small><div class="row wrap">${btn('backup','백업 저장','save')}${btn('restore','백업 복원','folder')}${hosted?btn(conflict?'resolve':'sync',conflict?'저장본 선택':'동기화','refresh','minor'):''}</div>
