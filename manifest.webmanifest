@@ -1,0 +1,6 @@
+{
+ "id":"./","name":"LUNA-1205","short_name":"LUNA-1205","lang":"ko",
+ "start_url":"./","scope":"./","display":"standalone","theme_color":"#000000","background_color":"#101010",
+ "icons":[{"src":"moon192.png","type":"image/png","sizes":"192x192"},{"src":"moon512.png","type":"image/png","sizes":"512x512"}],
+ "shortcuts":[{"name":"학습","url":"./#overview"},{"name":"성적 관리","url":"./#grades"},{"name":"아카이브","url":"./#archive"}]
+}
