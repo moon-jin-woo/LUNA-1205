@@ -2703,22 +2703,27 @@ ${esc(makeRules())}
 
     if (user) {
 
+      const attempt=cloudEpoch;
+      let method;
       try{
-        if(!user.emailVerified || !user.providerData.some(p=>p.providerId==='google.com'))throw {code:'unlinked'};
+        const token=await user.getIdTokenResult();
+        method=token.signInProvider;
+        if(!['google.com','password'].includes(method))throw {code:'unsupported'};
         await getDoc(doc(db,'luna1205',user.uid));
       }catch(err){
-        failure=err.code==='permission-denied'?'Firestore 규칙에서 소유자 UID와 로그인 방식 허용 여부를 확인하세요.':err.code==='unlinked'?'연결된 Google 계정으로 로그인하세요.':'온라인 기록에 연결할 수 없습니다. 네트워크를 확인하세요.';
+        if(attempt!==cloudEpoch || auth.currentUser?.uid!==user.uid)return;
+        failure=err.code==='permission-denied'?'Firestore 규칙에서 소유자 UID와 로그인 방식 허용 여부를 확인하세요.':err.code==='unsupported'?'Google 또는 이메일·비밀번호로 다시 로그인하세요.':'온라인 기록에 연결할 수 없습니다. 네트워크를 확인하세요.';
         await signOut(auth);
         return;
       }
-      if(auth.currentUser?.uid!==user.uid)return;
+      if(attempt!==cloudEpoch || auth.currentUser?.uid!==user.uid)return;
       currentUser=user;
       form.reset();
       render();
       await startCloud();
       if(currentUser!==user)return;
       gate.close();
-      if(currentUser===user&&!user.providerData.some(p=>p.providerId==='password'))showGate(true);
+      if(method==='google.com'&&!user.providerData.some(p=>p.providerId==='password'))showGate(true);
     }else {showGate();out.textContent=failure;failure="";}
 
     updateCloudPanel();
