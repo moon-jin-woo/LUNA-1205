@@ -569,6 +569,19 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .studyGrid .bars button i:not(.active){background:#978555}
 @media(max-width:760px){.studyGrid{grid-template-columns:minmax(0,1fr)}.studyRows{flex:auto;max-height:370px}.studyHead .row{gap:6px}.studyHead button{padding:0 9px;gap:4px;font-size:13px}.studyHead h1{font-size:20px}}
 
+.otherGrid .weatherBody{width:100%}.otherGrid .conditions{justify-content:center}.otherGrid .wxStats{margin-top:8px}
+.otherGrid #ticker{display:flex;flex-direction:column}
+.otherGrid #status{color:var(--gold-hi);font-size:.9rem}
+.otherGrid #otherForecast{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.miniDays{display:grid;width:100%;grid-template-columns:repeat(5,1fr);font-size:.87rem;color:var(--muted)}
+.miniDays span{display:grid;justify-items:center;gap:4px}
+.miniDays .sky{width:34px;height:34px}
+.miniDays b{color:var(--ink)}
+.miniDays:hover,.otherGrid .setting:hover b{color:var(--gold-hi)}
+.otherGrid .quoteLine+.quoteLine{border-color:var(--line)}
+.otherGrid .setting span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.otherGrid .setting b{flex:none}
+@media(max-width:420px){.otherGrid .quote{gap:4px;font-size:12px}.otherGrid .quote span:nth-child(2){display:none}.otherGrid .quote{grid-template-columns:1fr auto 5em}.otherGrid .wxStats b{font-size:12px}}
 </style>
 </head>
 <body>
@@ -707,7 +720,7 @@ const dow=d=>new Date(d+'T00:00:00Z').getUTCDay(),days=['일','월','화','수',
 function elapsedText(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')}
 function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/60)+'시간'+(min%60?' '+(min%60)+'분':''):min?min+'분':ms>0?Math.floor(ms/1000)+'초':'0분'}
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
-const routes={home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
+const routes={other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
 function readRoute(){const h=location.hash.slice(1);return Object.hasOwn(routes,h)?h:'home'}
 let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',projFilter='전체',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
@@ -847,14 +860,10 @@ function headerHTML(){
   const props=panel?'data-a="drop:'+k+'" aria-expanded="false" aria-controls="menu-'+k+'"':'data-a="go:'+k+'"';
   return `<div class="top-item"><button type="button" class="top-link${current?' is-current':''}" ${props} aria-label="${label}">${icon(sym)}<span>${label}</span></button>${panel?`<div id="menu-${k}" class="space-pop" hidden>${panel}</div>`:''}</div>`;
  };
- const item=(action,label,sym)=>`<button type="button" data-a="${action}">${icon(sym,18)}${label}</button>`;
- const other=item('go:weather','날씨','weather')+item('go:market','주식','trend')+
-   '<hr>'+item('alerts','알림','bell')+item('refresh','새로고침','refresh')+item('screen-pass','비밀번호 설정','settings')+item('go:settings','시스템 설정','settings')+
-   '<button type="button" id="status" data-a="sync-status"></button>';
  return `<a class="moon-brand" aria-label="LUNA-1205 홈" href="#home">${moonMark}<span>LUNA-1205</span></a>
  <nav class="space-nav" aria-label="기본 메뉴">
  ${entry('overview','학습','book')}${entry('archive','아카이브','archiveBox')}
- ${entry('projects','프로젝트','projectFolder')}${entry('other','기타','four',other)}</nav>
+ ${entry('projects','프로젝트','projectFolder')}${entry('other','기타','four')}</nav>
  <button type="button" class="space-quick" data-a="quick" aria-label="빠른 추가">${icon('plus',19)}<span>빠른 추가</span></button>`;
 }
 function closeMenus(restore=false){
@@ -895,10 +904,10 @@ function render(){
  const prevScroll=$$('.space-list').map(x=>x.scrollTop);
  document.body.classList.toggle('on-home',home);
  $('#header').innerHTML=headerHTML();
- const top=home||page==='overview'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
+ const top=home||page==='overview'||page==='other'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
  ${(state.timer.started||timerMs()>0)?'<button type="button" class="small-timer" data-a="go-timer"><span class="timerValue"></span></button>':''}
  ${ib('refresh','정보 새로고침','refresh',fetching?'spin':'',19)}${ib('go:settings','시스템 설정','settings','',20)}</div></div>`;
- main.innerHTML=top+({home:spaceHome,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,projects:projectsPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
+ main.innerHTML=top+({home:spaceHome,other:otherPage,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,projects:projectsPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
  if(home)$$('.space-list').forEach((x,i)=>{x.scrollTop=prevScroll[i]||0});
  status();clockTick();drawStars();
 }
@@ -965,6 +974,8 @@ function replaceFeeds(){
  if($('#spaceWeather'))$('#spaceWeather').innerHTML=lunarWeather();
  if($('#spaceMarket'))$('#spaceMarket').innerHTML=lunarPrices();
  if($('#currentWeather'))$('#currentWeather').innerHTML=weatherCard();
+ if($('#otherWatch'))$('#otherWatch').innerHTML=watchSummary();
+ if($('#otherForecast'))$('#otherForecast').innerHTML=forecastStrip();
  if($('#ticker'))$('#ticker').innerHTML=financeRows();
  if((page==='market'||page==='weather')&&!editorFocused()&&!popup.open)render();
 }
@@ -1237,6 +1248,34 @@ function docList(){
  return docs.length?docs.map(d=>`<div class="listRow doc">${icon(d.url?'link':'file',21)}<button data-a="edit:docs:${d.id}" class="flex"><b>${esc(d.title)}</b><small>${esc(d.subject)} · ${d.date} ${d.attachment?' · '+esc(d.attachment.name):d.note?' · '+esc(d.note.slice(0,65)):''}</small></button>${d.attachment?ib('file:'+d.id,'첨부파일 받기 · '+d.attachment.name,'save'):''}${d.url?`<a class="minor" href="${esc(safeURL(d.url))}" target="_blank" rel="noopener noreferrer">자료 열기</a>`:''}${ib('edit:docs:'+d.id,'자료 편집','edit')}</div>`).join(''):empty('folder',filter?'일치하는 자료가 없습니다.':'아직 보관한 자료가 없습니다.','노트, 파일, Google 드라이브 링크를 추가하세요.')
 }
 function archivePage(){return `<section class="card">${head('folder','학습 자료와 노트',btn('new:docs','자료 추가','plus','minor'))}<input type="search" id="search" placeholder="제목, 과목, 내용 또는 링크 검색" aria-label="자료 검색" value="${esc(filter)}"><div id="documents">${docList()}</div></section>`}
+function forecastStrip(){
+ const d=weatherPoint()?.daily;
+ if(!d?.time?.length)return btn('go:weather','기상 정보 자세히 보기','next','textbtn');
+ return `<button class="miniDays" data-a="go:weather" aria-label="5일 예보 자세히 보기">${d.time.slice(0,5).map((v,i)=>`<span>${v===day?'오늘':brief(v)+' '+days[dow(v)]}${sky(d.weather_code[i])}<b>${num(d.temperature_2m_max[i],'°')}</b><small>${num(d.temperature_2m_min[i],'°')}</small></span>`).join('')}</button>`;
+}
+function watchSummary(){
+ const api=priceServer();
+ return head('grid','관심 종목',api?btn('watch','종목 추가','plus','minor'):btn('price-api','시세 API 연결','link','minor'))+
+ (state.settings.watch.map(k=>quoteRow(k,true)).join('')||empty('trend','등록된 관심 종목이 없습니다.',api?'종목 추가에서 관심 주식을 등록하세요.':'시세 API를 연결하면 관심 종목을 추가할 수 있습니다.'));
+}
+function otherPage(){
+ const due=upcoming().filter(e=>diff(e.date,day)<=7),tasks=state.tasks.filter(t=>!t.done&&t.date<=day);
+ const link=(action,label,value)=>`<button class="listRow setting" data-a="${action}"><b>${label}</b><span>${value}</span>${icon('next',17)}</button>`;
+ return `<div class="page-head studyHead"><h1>기타</h1><div class="row">${btn('refresh','새로고침','refresh','primary')}${btn('go:settings','시스템 설정','settings')}</div></div>
+ <div class="studyGrid otherGrid">
+ <section class="card"><div id="currentWeather">${weatherCard()}</div><div id="otherForecast">${forecastStrip()}</div></section>
+ <section class="card" id="ticker">${financeRows()}</section>
+ <section class="card">${head('bell','알림',btn('alerts','전체 보기','next','textbtn'))}
+ ${link('alerts','오늘까지 미완료 과업',tasks.length+'건')}${link('go:calendar','7일 이내 일정',due.length+'건')}
+ ${due.slice(0,2).map(eventRow).join('')||tasks.slice(0,2).map(taskRow).join('')}</section>
+ <section class="card" id="otherWatch">${watchSummary()}</section>
+ <section class="card">${head('settings','계정 관리',btn('screen-pass','비밀번호 설정','','minor'))}
+ ${link('go:settings','운영자',esc(state.settings.name))}
+ <div class="listRow split"><b>동기화 상태</b><button id="status" data-a="sync-status"></button></div></section>
+ <section class="card">${head('cloud','데이터와 백업',btn('go:settings','설정 보기','next','textbtn'))}
+ ${link('backup','백업 저장','기기에 저장')}${link('restore','백업 복원','파일 선택')}</section>
+ </div>`
+}
 function weatherPage(){
  const w=weatherPoint(),c=w?.current,d=w?.daily;
  return `<div class="cols"><div class="stack"><section class="card weather" id="currentWeather">${weatherCard()}</section>
