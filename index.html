@@ -548,6 +548,27 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
  .space-price{min-height:34px}
 }
 
+
+.studyGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
+.studyGrid>.card{min-width:0}
+.studyHead h1{font-size:1.65rem}
+.studyHead .btn{background:#282828;border-color:#484848}.studyGrid .head{margin-bottom:12px}.studyGrid .hint{margin:5px 0}.studyGrid .card{padding-block:18px}
+.studyMonth .calGrid button{background:#222224;height:clamp(34px,4.8vh,49px);align-items:center;justify-content:center;position:relative;border-radius:9px;padding:0}
+.studyMonth .calGrid button:hover{background:#383732}
+.studyMonth .calGrid button.selected{background:#43391e;box-shadow:inset 0 0 0 1px var(--gold)}
+.studyMonth .calGrid button i{position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--gold-hi)}
+.studyDate{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+.studyEvents{max-height:104px;overflow:auto}
+.studyTasks{display:flex;flex-direction:column}
+.studyTasks .bar{margin:12px 0;flex:none;background:#323234}
+.studyTasks .bar i,.studyGrid .bars button i.active{background:var(--gold-hi)}
+.studyRows{overflow:auto;flex:1 1 0;min-height:190px}
+.studyEmpty{display:grid;place-items:center;align-content:center;height:100%;gap:14px;color:var(--muted)}
+.studyEmpty svg{color:var(--gold)}
+.studyGrid .bars{height:130px;margin-top:12px}
+.studyGrid .bars button i:not(.active){background:#978555}
+@media(max-width:760px){.studyGrid{grid-template-columns:minmax(0,1fr)}.studyRows{flex:auto;max-height:370px}.studyHead .row{gap:6px}.studyHead button{padding:0 9px;gap:4px;font-size:13px}.studyHead h1{font-size:20px}}
+
 </style>
 </head>
 <body>
@@ -686,7 +707,7 @@ const dow=d=>new Date(d+'T00:00:00Z').getUTCDay(),days=['일','월','화','수',
 function elapsedText(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')}
 function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/60)+'시간'+(min%60?' '+(min%60)+'분':''):min?min+'분':ms>0?Math.floor(ms/1000)+'초':'0분'}
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
-const routes={home:['grid','홈'],overview:['grid','학습 현황'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
+const routes={home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],projects:['flask','연구 개발'],archive:['folder','자료 보관'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
 function readRoute(){const h=location.hash.slice(1);return Object.hasOwn(routes,h)?h:'home'}
 let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',projFilter='전체',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
@@ -819,7 +840,7 @@ Object.assign(paths,{
 });
 const moonMark='<svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M22 3.7A14.8 14.8 0 1 0 31 23.5 13 13 0 0 1 22 3.7Z" fill="currentColor"/><path d="m27 5 1.2 3.7L32 10l-3.8 1.2L27 15l-1.2-3.8L22 10l3.8-1.3Z" fill="currentColor"/></svg>';
 function headerHTML(){
- const section=['overview','plan','analysis','calendar'].includes(page)?'study':
+ const section=['overview','plan','analysis','calendar'].includes(page)?'overview':
    ['weather','market','settings'].includes(page)?'other':page;
  const entry=(k,label,sym,panel='')=>{
   const current=section===k;
@@ -827,14 +848,12 @@ function headerHTML(){
   return `<div class="top-item"><button type="button" class="top-link${current?' is-current':''}" ${props} aria-label="${label}">${icon(sym)}<span>${label}</span></button>${panel?`<div id="menu-${k}" class="space-pop" hidden>${panel}</div>`:''}</div>`;
  };
  const item=(action,label,sym)=>`<button type="button" data-a="${action}">${icon(sym,18)}${label}</button>`;
- const study=item('go:overview','학습 현황','grid')+item('go:plan','학습 계획','tasks')+
-   item('go-timer','집중 타이머','stop')+item('go:analysis','학습 분석','chart')+item('go:calendar','일정 관리','calendar');
  const other=item('go:weather','날씨','weather')+item('go:market','주식','trend')+
    '<hr>'+item('alerts','알림','bell')+item('refresh','새로고침','refresh')+item('screen-pass','비밀번호 설정','settings')+item('go:settings','시스템 설정','settings')+
    '<button type="button" id="status" data-a="sync-status"></button>';
  return `<a class="moon-brand" aria-label="LUNA-1205 홈" href="#home">${moonMark}<span>LUNA-1205</span></a>
  <nav class="space-nav" aria-label="기본 메뉴">
- ${entry('study','학습','book',study)}${entry('archive','아카이브','archiveBox')}
+ ${entry('overview','학습','book')}${entry('archive','아카이브','archiveBox')}
  ${entry('projects','프로젝트','projectFolder')}${entry('other','기타','four',other)}</nav>
  <button type="button" class="space-quick" data-a="quick" aria-label="빠른 추가">${icon('plus',19)}<span>빠른 추가</span></button>`;
 }
@@ -876,7 +895,7 @@ function render(){
  const prevScroll=$$('.space-list').map(x=>x.scrollTop);
  document.body.classList.toggle('on-home',home);
  $('#header').innerHTML=headerHTML();
- const top=home?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
+ const top=home||page==='overview'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
  ${(state.timer.started||timerMs()>0)?'<button type="button" class="small-timer" data-a="go-timer"><span class="timerValue"></span></button>':''}
  ${ib('refresh','정보 새로고침','refresh',fetching?'spin':'',19)}${ib('go:settings','시스템 설정','settings','',20)}</div></div>`;
  main.innerHTML=top+({home:spaceHome,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,projects:projectsPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
@@ -1139,12 +1158,21 @@ function financeRows(){
  return head('trend','금융 시장',btn('go:market','상세 보기','','textbtn'))+`<div class="quotes">${core.map(k=>quoteRow(k)).join('')}</div><div class="feedNote">${stale?'저장 시세':'최근 조회'} · ${quotes.length?brief(today(stamp))+' '+hm(stamp):'조회 중'}<span>지연 가능</span></div>`
 }
 function dashboard(){
- const s=state.settings;
- return `<div class="dashboard ${s.showWeather?'':'no-weather'} ${s.showMarket?'':'no-market'}">
- ${hero()}${s.showWeather?'<section class="card weather" id="currentWeather">'+weatherCard()+'</section>':''}
- ${stats()}${timerCard()}${agenda(true)}
- ${s.showMarket?'<section class="card market" id="ticker">'+financeRows()+'</section>':''}
- ${scheduleMini()}<section class="card">${head('chart','이번 주 학습 시간',btn('go:analysis','분석 보기','','textbtn'))}${bars(monday(day),7)}</section></div>`
+ const list=taskList(day),done=list.filter(t=>t.done).length;
+ const events=state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time));
+ const start=monday(day),week=Array.from({length:7},(_,i)=>studyMs(add(start,i))).reduce((x,y)=>x+y,0);
+ return `<div class="page-head studyHead"><h1>학습</h1><div class="row">${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
+ <div class="studyGrid">
+ <section class="card studyMonth">${monthGrid(true)}
+ <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${btn('go:calendar','일정 관리','calendar','textbtn')}</div>
+ <div class="studyEvents">${events.map(eventRow).join('')||'<p class="hint">등록된 일정이 없습니다.</p>'}</div></section>
+ <section class="card studyTasks">${head('tasks','오늘의 과업',btn('go:plan','학습 계획','next','textbtn'))}
+ <div class="split"><span class="hint">${md(day)} · ${days[dow(day)]}요일</span><b>${done} / ${list.length} 완료</b></div>
+ <div class="bar"><i style="width:${100*done/(list.length||1)}%"></i></div>
+ <div class="studyRows">${list.map(taskRow).join('')||'<div class="studyEmpty">'+icon('tasks',32)+'<p>오늘 등록한 과업이 없습니다.</p>'+btn('home-task','첫 과업 추가','plus','minor')+'</div>'}</div></section>
+ <section class="card">${head('chart','학습 분석',btn('go:analysis','상세 분석','next','textbtn'))}
+ <div class="split"><b>이번 주 · ${duration(week)}</b><span class="hint">오늘 ${duration(studyMs(day))}</span></div>${bars(start,7)}</section>
+ ${timerCard()}${stats()}${scheduleMini()}</div>`
 }
 
 function switcher(labels,current,action,values=labels){return `<div class="switch">${labels.map((s,i)=>btn(action+':'+values[i],s,'',current===values[i]?'on':'')).join('')}</div>`}
@@ -1180,14 +1208,18 @@ function analysisPage(){
  </section><section class="card">${head('book','과목별 학습 시간')}${groups.map(([s,v])=>`<div class="subjectStats"><div class="split">${tag(s)}<b>${duration(v)}</b></div><div class="bar"><i style="background:${subjectColor(s)};width:${100*v/total}%"></i></div></div>`).join('')||empty('book','기록된 학습 시간이 없습니다.')}</section></div>
  <section class="card">${head('clock','학습 기록',btn('csv','CSV 내보내기','','textbtn'))}${logs.map(l=>`<button class="listRow" data-a="edit:logs:${l.id}"><small>${brief(l.date)}</small>${tag(l.subject)}<div class="flex"><b>${esc(l.title)}</b></div><b>${duration(l.ms)}</b>${icon('edit',16)}</button>`).join('')||empty('stop','저장된 기록이 없습니다.','타이머에서 기록을 누르거나 학습 시간을 직접 추가하세요.')}</section></div>`
 }
-function calendarPage(){
+function monthGrid(compact=false){
  const start=shiftMonth(calDay,0),offset=dow(start),n=diff(shiftMonth(calDay,1),start);
  let cells=Array.from({length:Math.ceil((offset+n)/7)*7},(_,i)=>{
  const date=add(start,i-offset),entries=state.events.filter(e=>e.date===date),tasks=taskList(date);
+ if(compact)return `<button data-a="cal:${date}" aria-label="${md(date)} 일정 ${entries.length}건" aria-pressed="${date===calDay}" class="${date===calDay?'selected':''} ${date===day?'today':''} ${i<offset||i>=n+offset?'out':''}"><span>${+date.slice(-2)}</span>${entries.length?'<i></i>':''}</button>`;
  return `<button data-a="cal:${date}" class="${date===calDay?'selected':''} ${date===day?'today':''} ${i<offset||i>=n+offset?'out':''}"><span>${+date.slice(-2)}</span>${entries.slice(0,2).map(e=>`<em>${esc(e.title)}</em>`).join('')}${tasks.length?`<em class="taskChip">과업 ${tasks.length}</em>`:''}${entries.length>2?`<small>+${entries.length-2}</small>`:''}</button>`
  }).join('');
- return `<div class="cols"><div class="stack"><section class="card calendar"><div class="head"><h2>${start.slice(0,4)}년 ${+start.slice(5,7)}월</h2><div class="row">${ib('cal-prev','이전 달','prev')}${btn('cal-now','오늘','','minor')}${ib('cal-next','다음 달','next')}</div></div>
- <div class="calGrid">${days.map(d=>'<small>'+d+'</small>').join('')}${cells}</div></section>
+ return `<div class="head"><h2>${start.slice(0,4)}년 ${+start.slice(5,7)}월</h2><div class="row">${ib('cal-prev','이전 달','prev')}${btn('cal-now','오늘','','minor')}${ib('cal-next','다음 달','next')}</div></div>
+ <div class="calGrid">${days.map(d=>'<small>'+d+'</small>').join('')}${cells}</div>`
+}
+function calendarPage(){
+ return `<div class="cols"><div class="stack"><section class="card calendar">${monthGrid()}</section>
  <section class="card">${head('calendar','Google 캘린더')}<p class="hint">일정 파일(.ics)을 가져오거나 내보냅니다. 각 일정에서 Google 캘린더에 추가할 수 있습니다.</p><div class="row wrap">${btn('load-cal','일정 가져오기')}${btn('export-cal','일정 내보내기')}</div></section></div>
  <div class="stack"><section class="card">${head('calendar',md(calDay)+' '+days[dow(calDay)]+'요일',btn('new:events','일정','plus','minor'))}
  ${state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time)).map(eventRow).join('')||'<p class="hint">일정이 없습니다.</p>'}
@@ -1503,7 +1535,7 @@ function action(cmd){
   case 'menu':if(matchMedia('(max-width: 780px)').matches)document.body.classList.toggle('menu-open');else document.body.classList.toggle('folded');break;
   case 'menu-close':document.body.classList.remove('menu-open','folded');break;
   case 'go':go(k);break;
-  case 'go-timer':go('plan');setTimeout(()=>$('#timer')?.scrollIntoView({block:'center'}),100);break;
+  case 'go-timer':go('overview');setTimeout(()=>$('#timer')?.scrollIntoView({block:'center'}),100);break;
   case 'drop':openMenu(k);break;
   case 'home-task':edit('tasks','',{date:day});break;
   case 'quick':modal('빠른 추가',`<div class="chooser">${Object.entries(entity).map(([key,label])=>btn('quicknew:'+key,label,({tasks:'tasks',logs:'clock',events:'calendar',projects:'flask',docs:'folder'})[key],'btn')).join('')}</div>`);break;
