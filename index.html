@@ -597,9 +597,9 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .volume{width:100%;max-width:162px;justify-self:center;min-width:0;position:relative;border-radius:5px 3px 2px 5px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr 51px auto;justify-items:center;align-items:center;padding:19px 16px 16px 25px;color:#ead4a1;background:linear-gradient(90deg,#0007,transparent 3%,#fff1 5%,#0005 7%,#fff2 8%,transparent 10%),linear-gradient(135deg,#fff1,transparent 52%,#0003),var(--tone);box-shadow:inset 1px 1px 2px #fff4,inset -2px -3px 4px #0004,5px 2px 7px #0008;transition:transform .18s}
 .volume:before{content:"";position:absolute;inset:9px 8px 9px 14%;border:1px solid #ead4a159}
 .volume:hover,.volume:focus-visible{transform:translateY(-6px)}
-.volume strong{font-size:1.18rem;color:#fffbef;line-height:1.38;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
+.volume strong{font-size:1.18rem;color:var(--titleInk,#fffbef);line-height:1.38;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
 .volume svg{width:78px}
-.coverType,.coverFoot{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:.82rem;letter-spacing:.04em}
+.coverType,.coverFoot{color:var(--detailInk,#ead4a1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:.82rem;letter-spacing:.04em}
 @media(max-width:760px){.space-nav{width:clamp(174px,42vw,255px);gap:5px}.space-nav .top-link{font-size:12px;height:32px}.volumes{grid-template-columns:repeat(auto-fill,minmax(125px,1fr));column-gap:12px;padding-inline:4px;--height:196px}.volume{max-width:145px}.volume strong{font-size:1.05rem}}
 @media(max-width:440px){.space-nav{width:168px;gap:4px}.space-nav .top-link{font-size:11px}.libraryHead button{font-size:12px;padding:0 7px}.libraryHead button svg{display:none}.libraryHead h1{font-size:18px}}
 #modal.wide{width:min(900px,96vw)}
@@ -1505,7 +1505,7 @@ function docList(){
 function bookCover({key,x,done}){
  const project=key==='projects',tone=bookTone(x);
  const image=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.cover||'')?`;background-image:linear-gradient(#0008,#0006,#000c),url('${x.cover}');background-size:cover`:'';
- return `<button class="volume" style="--tone:${tone}${image}" data-a="volume:${key}:${x.id}" title="${esc(x.title)}">
+ return `<button class="volume" style="--tone:${tone};--titleInk:${ink(x.titleInk)};--detailInk:${ink(x.detailInk,true)}${image}" data-a="volume:${key}:${x.id}" title="${esc(x.title)}">
  <span class="coverType">${project?'프로젝트':esc(x.subject)+' · 자료'}</span>
  <strong>${esc(x.title)}</strong>
  <svg aria-hidden="true" viewBox="0 0 100 48" fill="none" stroke="currentColor"><circle cx="50" cy="24" r="15"/><path d="M50 9a15 15 0 0 1 0 30q15-15 0-30Z" fill="currentColor" opacity=".45"/><ellipse cx="50" cy="24" rx="36" ry="8" transform="rotate(-21 50 24)"/><circle cx="21" cy="15" r="1.5" fill="currentColor"/><path d="M79 29v10m-5-5h10M27 6v6m-3-3h6"/></svg>
@@ -1516,8 +1516,12 @@ function bookFields(x,project){
  `<label>참고 문헌 · 한 줄에 한 건<textarea name="refs" maxlength="6000" placeholder="저자, 제목, 발행 연도 또는 웹 주소">${esc(x.refs)}</textarea></label>
  ${project?`<label>최종 보고서<textarea name="report" maxlength="16000" placeholder="연구 결과와 결론을 기록하세요. 비워 두면 완료 시 연구 내용을 사용합니다.">${esc(x.report)}</textarea></label>`:''}
  <div class="formPair">${input('표지 색상','color',x.color||bookTone(x),'color')}<label>표지 이미지<input type="file" name="coverInput" accept="image/png,image/jpeg,image/webp"></label></div>
+ <div class="formPair">${input('제목 글씨색','titleInk',ink(x.titleInk),'color')}${input('보조 글씨색','detailInk',ink(x.detailInk,true),'color')}</div>
+ <div id="inkPreview" style="padding:16px;text-align:center;border-radius:8px;background-size:cover;background-position:center;overflow-wrap:anywhere"><small style="color:inherit">${project?'프로젝트':'학습 자료'}</small><strong style="display:block;font-size:19px;margin:6px auto"></strong><small style="color:inherit">${project?'진행률':'등록일'}</small></div>
+ <button type="button" class="textbtn" id="inkReset">기본 글씨색 복원</button>
  ${x.cover?'<label class="checklabel"><input name="eraseCover" type="checkbox">표지 이미지 제거</label>':''}`
 }
+function ink(v,detail=false){return typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)?v:detail?'#ead4a1':'#fffbef'}
 function bookTone(x){return /^#[0-9a-f]{6}$/i.test(x.color)?x.color:['#374665','#365551','#663943','#524060','#67482f','#364655'][Array.from(x.title||'').reduce((v,c)=>v+c.codePointAt(0),0)%6]}
 async function coverData(file){
  if(!file||!file.size)return '';
@@ -1534,7 +1538,7 @@ function bookSize(x,orig){
  if(bytes(state)+bytes(x)-(orig?bytes(orig):0)>940000)throw Error('동기화 용량이 부족합니다. 표지 이미지나 큰 자료를 줄여 주세요.');
 }
 function manuscript(x){
- return {title:x.title,note:x.note,refs:x.refs||'',tags:x.tags||'',report:x.report||'',pages:x.pages||[],color:bookTone(x)}
+ return {title:x.title,note:x.note,refs:x.refs||'',tags:x.tags||'',report:x.report||'',pages:x.pages||[],color:bookTone(x),titleInk:ink(x.titleInk),detailInk:ink(x.detailInk,true)}
 }
 function revised(x){
  return [{at:Date.now(),text:structuredClone(manuscript(x))},...(x.history||[])].slice(0,5)
@@ -1565,7 +1569,7 @@ function openBook(key,id,tab='intro'){
  }
  if(tab==='tasks')body=btn(act('linkTasks'),'과업 연결','link','minor')+btn(act('bookTask'),'새 과업','plus','minor')+(tasks.map(taskRow).join('')||para('연결된 과업이 없습니다.'));
  if(tab==='refs')body=btn(act('edit'),'문헌 편집','edit','minor')+((x.refs||'').split('\n').filter(Boolean).map((r,i)=>`<p>${i+1}. ${safeURL(r)?`<a class="source" target="_blank" rel="noopener noreferrer" href="${esc(safeURL(r))}">${esc(r)}</a>`:esc(r)}</p>`).join('')||para('참고 문헌을 추가하세요.'));
- if(tab==='versions')body='<p class="hint">최근 5회 수정 전의 제목, 본문, 페이지, 태그, 참고 문헌, 보고서와 표지 색상을 보관합니다.</p>'+history.map((v,i)=>`<details><summary>${today(v.at)} ${hm(v.at)} · ${esc(v.text.title)}</summary>${para([v.text.note,v.text.tags,v.text.refs,...v.text.pages.map(p=>p.title+'\n'+p.body),v.text.report].filter(Boolean).join('\n\n'))}${btn(act('restoreBook')+':'+i,'이 버전 복원','reset','minor')}</details>`).join('');
+ if(tab==='versions')body='<p class="hint">최근 5회 수정 전의 제목, 본문, 페이지, 태그, 참고 문헌, 보고서와 표지·글씨 색상을 보관합니다.</p>'+history.map((v,i)=>`<details><summary>${today(v.at)} ${hm(v.at)} · ${esc(v.text.title)}</summary>${para([v.text.note,v.text.tags,v.text.refs,...v.text.pages.map(p=>p.title+'\n'+p.body),v.text.report].filter(Boolean).join('\n\n'))}${btn(act('restoreBook')+':'+i,'이 버전 복원','reset','minor')}</details>`).join('');
  if(tab==='report'){
  const r=x.finalRecord||finishRecord(x);
  body=`<small>${x.finalRecord?'완료 기록 · '+esc(r.date):'완료 전 미리보기'}</small><h3>최종 보고서</h3>${para(r.report)}<h3>활동 내역</h3>${para(r.activity||'등록된 활동이 없습니다.')}${btn(act('edit'),'보고서 편집','edit','minor')}`
@@ -1796,6 +1800,21 @@ function edit(key,id='',prefill={}){
    else if(+pct.value===100)pct.value=previous;
   };
   pct.oninput=()=>{if(+pct.value===100)phase.value='완료';else if(phase.value==='완료')phase.value='진행 중'};
+ }
+ if(key==='projects'||key==='docs'){
+  const f=$('#dialogForm').elements,preview=$('#inkPreview');
+  let image=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.cover||'')?x.cover:'';
+  const paint=()=>{
+   preview.style.backgroundColor=f.color.value;
+   preview.style.backgroundImage=image&&!f.eraseCover?.checked?'linear-gradient(#0008,#0006,#000c),url("'+image+'")':'none';
+   preview.style.color=f.detailInk.value;
+   preview.querySelector('strong').style.color=f.titleInk.value;
+   preview.querySelector('strong').textContent=f.title.value||'책 제목';
+  };
+  $('#dialogForm').addEventListener('input',paint);
+  f.coverInput.onchange=async()=>{try{image=await coverData(f.coverInput.files[0])||x.cover||'';if(f.eraseCover)f.eraseCover.checked=false;paint()}catch(err){$('#error').textContent=err.message}};
+  $('#inkReset').onclick=()=>{f.titleInk.value=ink();f.detailInk.value=ink(null,true);paint()};
+  paint();
  }
  if(key==='docs'&&!orig)popup.querySelector('[type=file]').onchange=e=>{
   const title=popup.querySelector('[name=title]');if(!title.value.trim()&&e.target.files[0])title.value=e.target.files[0].name.slice(0,120)
