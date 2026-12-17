@@ -657,6 +657,7 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .heatWide .heatGrid{max-width:840px;margin:auto}
 .heatWide .heatGrid button{aspect-ratio:auto;height:clamp(14px,2.6vh,28px)}
 .tidyStudy>.timer .timerBtns{width:min(100%,490px);margin-inline:auto}
+.shelf h2 .minor{margin-left:auto}.volume.dropHere{outline:3px solid var(--gold-hi);outline-offset:3px}.orderList button{height:38px;width:38px;font-size:20px;flex:none}.orderList button:disabled{opacity:.25}.orderList b{overflow-wrap:anywhere}.orderList .flex{min-width:0}
 </style>
 </head>
 <body>
@@ -1492,20 +1493,70 @@ function archivePage(){
  <input type="search" id="search" placeholder="제목, 태그, 본문, 참고 문헌 검색" aria-label="아카이브 검색" value="${esc(filter)}">
  <div id="documents">${docList()}</div>`
 }
+function shelfBooks(done){
+ const items=['projects','docs'].flatMap(key=>state[key].map(x=>({key,x,done:key==='projects'?x.phase==='완료'||x.progress===100:x.phase!=='진행 중'}))).filter(b=>b.done===done);
+ const field=done?'finishedOrder':'activeOrder';
+ const rank=b=>Number.isSafeInteger(b.x[field])?b.x[field]:-1;
+ return items.sort((a,b)=>rank(a)-rank(b))
+}
+function moveVolume(done,id,target){
+ const list=shelfBooks(done),from=list.findIndex(b=>b.x.id===id),to=list.findIndex(b=>b.x.id===target);
+ if(from<0||to<0||from===to)return false;
+ list.splice(to,0,list.splice(from,1)[0]);
+ const field=done?'finishedOrder':'activeOrder';
+ const old=list.map(({x})=>x[field]);
+ list.forEach(({x},i)=>x[field]=i);
+ if(byteSize(state)>syncLimit){
+  list.forEach(({x},i)=>{if(old[i]===undefined)delete x[field];else x[field]=old[i]});
+  toast('저장 공간이 부족합니다.');return false
+ }
+ commit('책 순서를 저장했습니다.');return true
+}
+function arrangeBooks(done,focus='',step=0){
+ const books=shelfBooks(done);
+ modal((done?'완료':'진행 중')+' 책 순서',`<p class="hint">화살표로 옮기면 바로 저장됩니다.</p><div class="orderList">${books.map(({x,key},i)=>`<div class="listRow" data-order="${x.id}"><small>${i+1}</small><div class="flex"><b>${esc(x.title)}</b><small>${entity[key]}</small></div>${[-1,1].map(d=>`<button type="button" class="minor" data-step="${d}" aria-label="${esc(x.title)} ${d<0?'앞으로':'뒤로'}" ${books[i+d]?'':'disabled'}>${d<0?'↑':'↓'}</button>`).join('')}</div>`).join('')}</div>${btn('dismiss','완료','','primary')}`);
+ const area=popup.querySelector('.orderList');
+ area.onclick=e=>{
+  const button=e.target.closest('[data-step]');if(!button)return;
+  const id=button.closest('[data-order]').dataset.order,d=+button.dataset.step;
+  const target=books[books.findIndex(b=>b.x.id===id)+d];
+  if(target&&moveVolume(done,id,target.x.id))arrangeBooks(done,id,d)
+ };
+ if(focus){
+  const row=area.querySelector('[data-order="'+focus+'"]');
+  (row.querySelector('[data-step="'+step+'"]:enabled')||row.querySelector('button:enabled'))?.focus()
+ }
+}
+let draggedVolume=null;
+function clearDrag(){draggedVolume=null;$$('.volume.dropHere').forEach(b=>b.classList.remove('dropHere'))}
+document.addEventListener('dragstart',e=>{
+ const b=e.target.closest('.volume[draggable=true]');if(!b)return;
+ draggedVolume=b;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',b.dataset.book)
+});
+for(const type of ['dragover','drop'])document.addEventListener(type,e=>{
+ if(!draggedVolume)return;
+ const b=e.target.closest('.volume');
+ $$('.volume.dropHere').forEach(v=>v.classList.remove('dropHere'));
+ if(!b||b===draggedVolume||b.parentElement!==draggedVolume.parentElement)return;
+ e.preventDefault();
+ if(type==='dragover'){b.classList.add('dropHere');return}
+ const id=draggedVolume.dataset.book;clearDrag();
+ if(moveVolume(b.dataset.done==='true',id,b.dataset.book))document.querySelector('[data-book="'+id+'"]')?.focus()
+});
+document.addEventListener('dragend',clearDrag);
 function docList(){
  const query=filter.trim().toLowerCase().replace(/^#/,'');
- const all=['projects','docs'].flatMap(key=>state[key].map(x=>({key,x,done:key==='projects'?x.phase==='완료'||x.progress===100:x.phase!=='진행 중'})))
- .filter(({key,x})=>[entity[key],x.title,x.subject,x.note,x.url,x.attachment?.name,x.tags,x.report,x.refs,...(x.pages||[]).map(p=>p.title+" "+p.body)].join(' ').toLowerCase().includes(query));
  return [false,true].map(done=>{
-  const items=all.filter(item=>item.done===done);
-  return `<section class="shelf"><h2>${icon(done?'archiveBox':'book',19)}${done?'완료':'진행 중'} <small>${items.length}권</small></h2>
+  const items=shelfBooks(done)
+ .filter(({key,x})=>[entity[key],x.title,x.subject,x.note,x.url,x.attachment?.name,x.tags,x.report,x.refs,...(x.pages||[]).map(p=>p.title+" "+p.body)].join(' ').toLowerCase().includes(query));
+  return `<section class="shelf"><h2>${icon(done?'archiveBox':'book',19)}${done?'완료':'진행 중'} <small>${items.length}권</small>${items.length>1&&!query?btn('sortShelf:'+Number(done),'순서 변경','tune','minor'):''}</h2>
   ${items.length?`<div class="volumes">${items.map(bookCover).join('')}</div>`:`<div class="bareShelf">${query?'검색 결과가 없습니다.':done?'완료한 프로젝트와 자료가 여기에 보관됩니다.':'진행 중인 프로젝트와 자료가 없습니다.'}${query?'':btn(done?'new:docs':'new:projects',done?'자료 추가':'프로젝트 추가','plus','minor')}</div>`}</section>`
  }).join('')
 }
 function bookCover({key,x,done}){
  const project=key==='projects',tone=bookTone(x);
  const image=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x.cover||'')?`;background-image:linear-gradient(#0008,#0006,#000c),url('${x.cover}');background-size:cover`:'';
- return `<button class="volume" style="--tone:${tone};--titleInk:${ink(x.titleInk)};--detailInk:${ink(x.detailInk,true)}${image}" data-a="volume:${key}:${x.id}" title="${esc(x.title)}">
+ return `<button class="volume" draggable="${!filter.trim()}" data-done="${done}" data-book="${x.id}" style="--tone:${tone};--titleInk:${ink(x.titleInk)};--detailInk:${ink(x.detailInk,true)}${image}" data-a="volume:${key}:${x.id}" title="${esc(x.title)}">
  <span class="coverType">${project?'프로젝트':esc(x.subject)+' · 자료'}</span>
  <strong>${esc(x.title)}</strong>
  <svg aria-hidden="true" viewBox="0 0 100 48" fill="none" stroke="currentColor"><circle cx="50" cy="24" r="15"/><path d="M50 9a15 15 0 0 1 0 30q15-15 0-30Z" fill="currentColor" opacity=".45"/><ellipse cx="50" cy="24" rx="36" ry="8" transform="rotate(-21 50 24)"/><circle cx="21" cy="15" r="1.5" fill="currentColor"/><path d="M79 29v10m-5-5h10M27 6v6m-3-3h6"/></svg>
@@ -2024,6 +2075,7 @@ function action(cmd){
   case 'cal-prev':case 'cal-next':calDay=shiftMonth(calDay,a==='cal-prev'?-1:1);render();break;
   case 'cal-now':calDay=day;render();break;
   case 'cal-task':edit('tasks','',{date:calDay});break;
+  case 'sortShelf':arrangeBooks(k==='1');break;
   case 'volume':openBook(k,id);break;
   case 'project-task':case 'project-note':{const project=state.projects.find(p=>p.id===k);edit(a==='project-task'?'tasks':'docs','',{title:project.title,date:day,subject:'연구',note:'프로젝트 · '+project.title});break}
   case 'refresh':if(fetching)return toast('새 정보를 가져오는 중입니다.');sync(true);refreshFeeds();break;
