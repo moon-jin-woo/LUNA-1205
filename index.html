@@ -633,6 +633,26 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 @media(max-width:640px){.reader{grid-template-columns:minmax(0,1fr)}.reader nav{max-height:170px;overflow:auto;border-bottom:1px solid #514634}.reader nav,.reader article{padding:12px}.heatGrid{gap:2px}.scale{font-size:11px}.school{font-size:12px}}
 .gradePlot{overflow:auto;margin-top:18px}.gradePlot svg{display:block;margin:auto}.gradePlot text{font-size:11px;text-anchor:middle;fill:#c3c3c3}.gradePlot+small{display:block}
 @media(max-width:420px){.studyHead .row{gap:4px}.studyHead .row button{font-size:12px;padding-inline:7px}.studyHead .row button svg{display:none}}
+.sectionTabs{display:flex;gap:clamp(12px,2vw,30px);border-bottom:1px solid var(--line);margin:0 0 18px}
+.sectionTabs a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:0 5px;font-size:15px;text-decoration:none;color:#b6b6b6;border-bottom:2px solid transparent}
+.sectionTabs a[aria-current],.sectionTabs a:hover{color:var(--gold-hi);border-color:currentColor}
+#main .studyHead{margin-bottom:8px}
+.tidyStudy>.card,.otherGrid>.card{padding:clamp(14px,1.4vw,20px)}
+.tidyStudy .studyMonth .calGrid button{height:clamp(31px,4.3vh,43px)}
+.tidyStudy .studyMonth .calGrid{gap:3px}
+.tidyStudy .studyMonth .calGrid small{padding:3px 0 5px}
+.tidyStudy .studyMonth .head,.tidyStudy .studyTasks .head{margin-bottom:8px}
+.tidyStudy .studyDate{margin-top:9px;padding-top:5px}
+.tidyStudy .studyEvents .hint{margin:0}
+.tidyStudy .studyTasks .bar{margin:9px 0}
+.tidyStudy .studyTasks .studyRows{min-height:140px}
+.tidyStudy .bars{height:110px;margin-top:7px}
+.tidyStudy .timer{min-height:202px}
+.tidyStudy .stats{align-self:start}
+.otherGrid #otherWatch .empty{padding:17px 0}
+.otherGrid .listRow{min-height:46px}
+@media(max-width:760px){.sectionTabs{justify-content:space-around;gap:3px;margin-bottom:12px}.sectionTabs a{font-size:13px;padding:0 2px}.tidyStudy .studyTasks{order:-2}.tidyStudy:has(.studyTasks) .timer{order:-1}.tidyStudy .studyRows{min-height:96px!important}.tidyStudy .studyEmpty{gap:5px}.tidyStudy .studyEmpty svg{width:24px}}
+@media(min-width:761px) and (max-height:820px){#main:has(.sectionTabs){padding-top:12px;padding-bottom:10px}#main .studyHead:has(+.sectionTabs){margin-bottom:1px}.sectionTabs{margin-bottom:12px}.sectionTabs a{min-height:34px}.tidyStudy,.otherGrid{gap:12px}.tidyStudy>.card,.otherGrid>.card{padding-block:12px}.tidyStudy .studyMonth .calGrid button{height:30px}.tidyStudy .studyMonth .calGrid{gap:2px}.tidyStudy .bars{height:94px}.tidyStudy .timer{min-height:178px}.tidyStudy .head,.otherGrid .head{margin-bottom:6px}.otherGrid .listRow{min-height:40px}.otherGrid #otherForecast{margin-top:8px;padding-top:8px}.otherGrid .miniDays span{gap:1px}}
 </style>
 </head>
 <body>
@@ -659,6 +679,7 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 #gate button[type=submit]{background:#ffdb6c;color:#151515;font-weight:bold}
 #gate output{display:block;color:#ff9985;margin:12px 0}
 #gate footer{display:flex;justify-content:flex-end;gap:10px}
+@media(min-width:761px) and (max-height:820px){#main:has(.sectionTabs){padding-top:12px;padding-bottom:10px}#main .studyHead:has(+.sectionTabs){margin-bottom:1px}.sectionTabs{margin-bottom:12px}.sectionTabs a{min-height:34px}.tidyStudy,.otherGrid{gap:12px}.tidyStudy>.card,.otherGrid>.card{padding-block:12px}.tidyStudy .studyMonth .calGrid button{height:30px}.tidyStudy .studyMonth .calGrid{gap:2px}.tidyStudy .bars{height:94px}.tidyStudy .timer{min-height:178px}.tidyStudy .head,.otherGrid .head{margin-bottom:6px}.otherGrid .listRow{min-height:40px}.otherGrid #otherForecast{margin-top:8px;padding-top:8px}.otherGrid .miniDays span{gap:1px}}
 </style>
 <dialog closedby="none" id="gate" aria-labelledby="gateTitle"><form>
 <strong>LUNA-1205</strong><h2 id="gateTitle">로그인</h2>
@@ -772,7 +793,7 @@ function elapsedText(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math.fl
 function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/60)+'시간'+(min%60?' '+(min%60)+'분':''):min?min+'분':ms>0?Math.floor(ms/1000)+'초':'0분'}
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
 const routes={grades:['chart','성적 관리'],other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],archive:['folder','아카이브'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
-function readRoute(){const h=location.hash.slice(1);if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
+function readRoute(){const h=location.hash.slice(1).split('/')[0];if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
 let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
 function load(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
@@ -962,7 +983,7 @@ function render(){
  const prevScroll=$$('.space-list').map(x=>x.scrollTop);
  document.body.classList.toggle('on-home',home);
  $('#header').innerHTML=headerHTML();
- const top=home||page==='overview'||page==='other'||page==='archive'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#home" title="홈으로" aria-label="홈으로">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
+ const top=home||page==='overview'||page==='other'||page==='archive'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#${['weather','market'].includes(page)?'other':page==='settings'?'other/manage':'overview'}" title="이전 메뉴" aria-label="이전 메뉴">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
  ${(state.timer.started||timerMs()>0)?'<button type="button" class="small-timer" data-a="go-timer"><span class="timerValue"></span></button>':''}
  ${ib('refresh','정보 새로고침','refresh',fetching?'spin':'',19)}${ib('go:settings','시스템 설정','settings','',20)}</div></div>`;
  main.innerHTML=top+({home:spaceHome,grades:gradePage,other:otherPage,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
@@ -1030,7 +1051,7 @@ function spaceHome(){
  </div>`;
 }
 
-function go(k){document.body.classList.remove('menu-open');if(popup.open)popup.close();if(page===k){render();scrollTo(0,0)}else location.hash=k}
+function go(k){document.body.classList.remove('menu-open');if(popup.open)popup.close();if(location.hash==='#'+k){render();scrollTo(0,0)}else location.hash=k}
 function replaceFeeds(){
  if($('#spaceWeather'))$('#spaceWeather').innerHTML=lunarWeather();
  if($('#spaceMarket'))$('#spaceMarket').innerHTML=lunarPrices();
@@ -1371,8 +1392,16 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installRequ
 window.addEventListener('appinstalled',()=>{installRequest=null;toast('LUNA-1205 설치가 완료되었습니다.')});
 if('serviceWorker' in navigator&&['http:','https:'].includes(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>toast('앱 설치 준비에 실패했습니다. 새로고침해 주세요.'));
 
-function extraStudy(){
- return `${examPanel()}<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>${heatmap()}<section class="card">${head('tasks','과업 관리')}${settingsStudy()}<p class="hint">지난 미완료 과업을 오늘로 옮깁니다. 반복 과업은 미완료 회차를 한 건으로 유지합니다.</p><div class="line"></div>${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">과업 추가에서 반복 주기를 선택하세요.</p>'}</section>`
+function sectionNav(root,links){
+ const part=location.hash.split('/')[1]||'';
+ const active=links.some(([id])=>part===id)?part:'';
+ const html=`<nav class="sectionTabs" aria-label="${routes[root][1]} 세부 메뉴">${links.map(([id,label])=>`<a href="#${root}${id?'/'+id:''}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
+ return {active,html}
+}
+function studySection(part){
+ if(part==='school')return `${examPanel()}<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>`;
+ if(part==='review')return `${heatmap()}${stats()}`;
+ return `${scheduleMini()}<section class="card">${head('tasks','과업 관리')}${settingsStudy()}<p class="hint">지난 미완료 과업을 오늘로 옮깁니다. 반복 과업은 미완료 회차를 한 건으로 유지합니다.</p><div class="line"></div>${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">과업 추가에서 반복 주기를 선택하세요.</p>'}</section>`
 }
 function repeatName(v){return ({daily:'매일',weekday:'평일',weekly:'매주'})[v]||''}
 function taskExtras(x){
@@ -1383,21 +1412,22 @@ function taskExtras(x){
 }
 
 function dashboard(){
+ const tabs=sectionNav('overview',[['','오늘'],['school','시험·시간표'],['review','학습 통계'],['manage','일정·반복']]);
  const list=taskList(day),done=list.filter(t=>t.done).length;
  const events=state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time));
  const start=monday(day),week=Array.from({length:7},(_,i)=>studyMs(add(start,i))).reduce((x,y)=>x+y,0);
  return `<div class="page-head studyHead"><h1>학습</h1><div class="row">${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
- <div class="studyGrid">
- <section class="card studyMonth">${monthGrid(true)}
+ ${tabs.html}<div class="studyGrid tidyStudy">
+ ${tabs.active?studySection(tabs.active):`<section class="card studyMonth">${monthGrid(true)}
  <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${btn('go:calendar','일정 관리','calendar','textbtn')}</div>
  <div class="studyEvents">${events.map(eventRow).join('')||'<p class="hint">등록된 일정이 없습니다.</p>'}</div></section>
  <section class="card studyTasks">${head('tasks','오늘의 과업',btn('go:plan','학습 계획','next','textbtn'))}
  <div class="split"><span class="hint">${md(day)} · ${days[dow(day)]}요일</span><b>${done} / ${list.length} 완료</b></div>
  <div class="bar"><i style="width:${100*done/(list.length||1)}%"></i></div>
- <div class="studyRows">${list.map(taskRow).join('')||'<div class="studyEmpty">'+icon('tasks',32)+'<p>오늘 등록한 과업이 없습니다.</p>'+btn('home-task','첫 과업 추가','plus','minor')+'</div>'}</div></section>
+ <div class="studyRows">${list.map(taskRow).join('')||'<div class="studyEmpty">'+icon('tasks',32)+'<p>오늘 등록한 과업이 없습니다.</p>'+'</div>'}</div></section>
  <section class="card">${head('chart','학습 분석',btn('go:analysis','상세 분석','next','textbtn'))}
  <div class="split"><b>이번 주 · ${duration(week)}</b><span class="hint">오늘 ${duration(studyMs(day))}</span></div>${bars(start,7)}</section>
- ${timerCard()}${extraStudy()}${stats()}${scheduleMini()}</div>`
+ ${timerCard()}`}</div>`
 }
 
 function switcher(labels,current,action,values=labels){return `<div class="switch">${labels.map((s,i)=>btn(action+':'+values[i],s,'',current===values[i]?'on':'')).join('')}</div>`}
@@ -1574,22 +1604,24 @@ function watchSummary(){
  (state.settings.watch.map(k=>quoteRow(k,true)).join('')||empty('trend','등록된 관심 종목이 없습니다.',api?'종목 추가에서 관심 주식을 등록하세요.':'시세 API를 연결하면 관심 종목을 추가할 수 있습니다.'));
 }
 function otherPage(){
+ const tabs=sectionNav('other',[['','날씨·시세·알림'],['manage','계정·저장 공간']]);
  const due=upcoming().filter(e=>diff(e.date,day)<=7),tasks=state.tasks.filter(t=>!t.done&&t.date<=day);
  const link=(action,label,value)=>`<button class="listRow setting" data-a="${action}"><b>${label}</b><span>${value}</span>${icon('next',17)}</button>`;
  return `<div class="page-head studyHead"><h1>기타</h1><div class="row">${btn('refresh','새로고침','refresh','primary')}${btn('go:settings','시스템 설정','settings')}</div></div>
- <div class="studyGrid otherGrid">
+ ${tabs.html}<div class="studyGrid otherGrid">
+ ${tabs.active===''?`
  <section class="card"><div id="currentWeather">${weatherCard()}</div><div id="otherForecast">${forecastStrip()}</div></section>
  <section class="card" id="ticker">${financeRows()}</section>
  <section class="card">${head('bell','알림',btn('alerts','전체 보기','next','textbtn'))}
  ${link('alerts','오늘까지 미완료 과업',tasks.length+'건')}${link('go:calendar','7일 이내 일정',due.length+'건')}
  ${due.slice(0,2).map(eventRow).join('')||tasks.slice(0,2).map(taskRow).join('')}</section>
  <section class="card" id="otherWatch">${watchSummary()}</section>
- <section class="card">${head('settings','계정 관리',btn('screen-pass','비밀번호 설정','','minor'))}
+ `:`<section class="card">${head('settings','계정 관리',btn('screen-pass','비밀번호 설정','','minor'))}
  ${link('go:settings','운영자',esc(state.settings.name))}
  <div class="listRow split"><b>동기화 상태</b><button id="status" data-a="sync-status"></button></div></section>
  <section class="card">${head('cloud','데이터와 백업',btn('go:settings','설정 보기','next','textbtn'))}
  ${link('backup','백업 저장','기기에 저장')}${link('restore','백업 복원','파일 선택')}</section>
- ${storagePanel()}<section class="card">${head('grid','앱 설치')}<p class="hint">LUNA-1205를 독립 창으로 실행합니다. 로그인과 동기화에는 인터넷 연결이 필요합니다.</p><div class="mt">${btn('installApp',installedMode()?'앱으로 실행 중':'앱 설치','plus','primary')}</div></section>
+ ${storagePanel()}<section class="card">${head('grid','앱 설치')}<p class="hint">LUNA-1205를 독립 창으로 실행합니다. 로그인과 동기화에는 인터넷 연결이 필요합니다.</p><div class="mt">${btn('installApp',installedMode()?'앱으로 실행 중':'앱 설치','plus','primary')}</div></section>`}
  </div>`
 }
 function weatherPage(){
