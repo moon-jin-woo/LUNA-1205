@@ -658,6 +658,12 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .heatWide .heatGrid button{aspect-ratio:auto;height:clamp(14px,2.6vh,28px)}
 .tidyStudy>.timer .timerBtns{width:min(100%,490px);margin-inline:auto}
 .shelf h2 .minor{margin-left:auto}.volume.dropHere{outline:3px solid var(--gold-hi);outline-offset:3px}.orderList button{height:38px;width:38px;font-size:20px;flex:none}.orderList button:disabled{opacity:.25}.orderList b{overflow-wrap:anywhere}.orderList .flex{min-width:0}
+.position{padding:9px 0 15px}.position+.position{border-top:1px solid var(--line)}
+.holdingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:14px;background:#101113;border-radius:10px;margin:10px 0 6px}
+.holdingGrid b{display:block;font-size:.98rem;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin-top:3px}
+.holdingGrid .gain{grid-column:span 2}
+.position>small,#previewHolding>small{font-size:12px;line-height:1.6}
+@media(max-width:540px){.holdingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.holdingGrid b{font-size:.92rem}}
 </style>
 </head>
 <body>
@@ -813,6 +819,7 @@ function valid(d){
  const s=d?.settings,t=d?.timer;
  if(d?.v!==1||!s||!str(s.name,32)||!Number.isInteger(s.goal)||s.goal<1||s.goal>1440||!Object.hasOwn(places,s.city)||!Array.isArray(s.watch)||s.watch.length>7||!s.watch.every(validStock)||typeof s.showWeather!=='boolean'||typeof s.showMarket!=='boolean')return false;
  if(!t||!str(t.subject,48)||!(t.task===''||validId(t.task))||!Number.isSafeInteger(t.started)||t.started<0||t.started>Date.now()+86400000||!Array.isArray(t.segments)||!t.segments.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isSafeInteger)&&p[0]>=0&&p[1]>=p[0]&&p[1]<Date.now()+DAY&&p[1]-p[0]<=DAY*365))return false;
+ if(d.holdings!==undefined&&(!d.holdings||typeof d.holdings!=='object'||Array.isArray(d.holdings)||!Object.entries(d.holdings).every(([k,h])=>validStock(k)&&h&&[h.avg,h.qty].every(v=>Number.isFinite(v)&&v>=1e-8&&v<=1e12))))return false;
  if(d.grades!==undefined&&(!Array.isArray(d.grades)||!d.grades.every(r=>r&&validId(r.id)&&isDate(r.date)&&str(r.title,80)&&str(r.subject,48)&&str(r.note,12000)&&['내신','모의고사'].includes(r.kind)&&Number.isFinite(r.score)&&Number.isFinite(r.max)&&r.score>=0&&r.max>0&&r.score<=r.max&&(r.rank===null||(Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=9)))))return false;
  const ids=new Set();
  for(const key of ['tasks','logs','events','projects','docs']){
@@ -1660,10 +1667,52 @@ function forecastStrip(){
  if(!d?.time?.length)return btn('go:weather','기상 정보 자세히 보기','next','textbtn');
  return `<button class="miniDays" data-a="go:weather" aria-label="5일 예보 자세히 보기">${d.time.slice(0,5).map((v,i)=>`<span>${v===day?'오늘':brief(v)+' '+days[dow(v)]}${sky(d.weather_code[i])}<b>${num(d.temperature_2m_max[i],'°')}</b><small>${num(d.temperature_2m_min[i],'°')}</small></span>`).join('')}</button>`;
 }
+function positionResult(k,h){
+ const q=cache.quotes[k],kr=/^\d/.test(k),unit=kr?'원':'달러';
+ const fmt=(n,d=kr?0:2)=>n.toLocaleString('ko-KR',{maximumFractionDigits:d});
+ const cost=h.avg*h.qty,hasPrice=Number.isFinite(q?.price)&&q.price>0;
+ const value=hasPrice?q.price*h.qty:0,delta=hasPrice?(q.price-h.avg)*h.qty:0;
+ const sign=delta>0?'+':delta<0?'−':'';
+ const amount=n=>fmt(n,Math.abs(n)>0&&Math.abs(n)<1?8:kr?0:2)+unit;
+ const pct=Math.abs(delta/cost*100);
+ return `<div class="holdingGrid">
+ <div><small>평단가</small><b>${fmt(h.avg,8)}${unit}</b></div>
+ <div><small>보유 수량</small><b>${fmt(h.qty,8)}주</b></div>
+ <div><small>매입금액</small><b>${amount(cost)}</b></div>
+ <div><small>평가금액</small><b>${hasPrice?amount(value):'—'}</b></div>
+ <div class="gain"><small>평가손익 · 수익률</small><b style="color:${delta>0?'var(--up)':delta<0?'var(--dn)':'inherit'}">${hasPrice?sign+amount(Math.abs(delta))+' ('+sign+pct.toFixed(2)+'%)':'시세 대기 중'}</b></div></div>
+ <small>${!hasPrice?'시세를 가져오면 자동 계산됩니다.':(priceOld(q)?'저장 시세':'조회 시세')+' · '+fmt(q.price,8)+unit+' 기준 · 수수료·세금·환율 변동 제외'}</small>`
+}
+function positionRow(k){
+ const h=state.holdings?.[k];
+ return `<section class="position">${quoteRow(k,true)}<div class="split"><small>${esc(k)} · ${/^\d/.test(k)?'원':'달러'}</small>${btn('holding:'+k,h?'보유 정보 수정':'보유 정보 입력',h?'edit':'plus','minor')}</div>${h?positionResult(k,h):''}</section>`
+}
+function editPosition(k){
+ if(!state.settings.watch.includes(k))return;
+ const h=state.holdings?.[k],q=cache.quotes[k],attrs='required min="0.00000001" max="1000000000000" step="0.00000001" inputmode="decimal"';
+ modal('보유 정보',`<b>${esc(q?.name||k)} · ${esc(k)}</b><div class="formPair">${input('평단가 ('+(/^\d/.test(k)?'원':'달러')+')','avg',h?.avg??'','number',attrs)}${input('보유 수량 (주)','qty',h?.qty??'','number',attrs)}</div><div id="previewHolding" aria-live="polite"></div>`,'저장',f=>{
+  const avg=Number(f.avg),qty=Number(f.qty);
+  if(![avg,qty].every(v=>Number.isFinite(v)&&v>=1e-8&&v<=1e12))throw Error('평단가와 수량을 양수로 입력하세요.');
+  const holdings={...state.holdings,[k]:{avg,qty}};
+  if(byteSize({...state,holdings})>syncLimit)throw Error('동기화 용량이 부족합니다.');
+  state.holdings=holdings;popup.close();commit('보유 정보를 저장했습니다.')
+ },h?btn('clearHolding:'+k,'보유 정보 삭제','','danger'):'');
+ const form=$('#dialogForm');
+ form.oninput=()=>{
+  const {avg,qty}=form.elements;
+  $('#previewHolding').innerHTML=avg.validity.valid&&qty.validity.valid?positionResult(k,{avg:+avg.value,qty:+qty.value}):'<small>평단가와 보유 수량을 입력하면 손익을 미리 볼 수 있습니다.</small>';
+ };form.oninput()
+ popup.addEventListener('close',()=>{form.reset();form.querySelector('#previewHolding')?.replaceChildren();if(page==='market'&&!popup.open)render()},{once:true});
+}
+function removePosition(k,unwatch){
+ const remove=()=>{if(state.holdings)delete state.holdings[k];if(unwatch)state.settings.watch=state.settings.watch.filter(c=>c!==k);commit(unwatch?'관심 종목에서 해제했습니다.':'보유 정보를 삭제했습니다.')};
+ if(!state.holdings?.[k])return remove();
+ confirmAction(unwatch?'관심 종목 해제':'보유 정보 삭제',unwatch?'관심 종목에서 해제하고 저장한 평단가와 수량도 삭제하시겠습니까?':'관심 종목은 유지하고 평단가와 수량을 삭제하시겠습니까?','삭제',remove)
+}
 function watchSummary(){
  const api=priceServer();
  return head('grid','관심 종목',api?btn('watch','종목 추가','plus','minor'):btn('price-api','시세 API 연결','link','minor'))+
- (state.settings.watch.map(k=>quoteRow(k,true)).join('')||empty('trend','등록된 관심 종목이 없습니다.',api?'종목 추가에서 관심 주식을 등록하세요.':'시세 API를 연결하면 관심 종목을 추가할 수 있습니다.'));
+ (state.settings.watch.map(positionRow).join('')||empty('trend','등록된 관심 종목이 없습니다.',api?'종목 추가에서 관심 주식을 등록하세요.':'시세 API를 연결하면 관심 종목을 추가할 수 있습니다.'));
 }
 function otherPage(){
  const tabs=sectionNav('other',[['','날씨·시세·알림'],['manage','계정·저장 공간']]);
@@ -1710,7 +1759,7 @@ function marketPage(){
  </div>
  </section><section class="card">
  ${head('grid','관심 종목',api?btn('watch','종목 추가','plus','minor'):'')}
- ${s.watch.map(k=>quoteRow(k,true)).join('')||
+ ${s.watch.map(positionRow).join('')||
    empty('trend','등록된 관심 종목이 없습니다.',api?'국내 종목 코드 또는 미국 주식 기호를 추가하세요.':'시세 API를 먼저 연결하세요.')}
  </section></div>`;
 }
@@ -2085,7 +2134,9 @@ function action(cmd){
   case 'price-api':connectPrices();break;
   case 'worker-copy':copyMarketWorker();break;
   case 'watch':watchDialog();break;
-  case 'unwatch':state.settings.watch=state.settings.watch.filter(c=>c!==k);commit('관심 종목에서 해제했습니다.');break;
+  case 'holding':editPosition(k);break;
+  case 'clearHolding':removePosition(k,false);break;
+  case 'unwatch':removePosition(k,true);break;
   case 'backup':backup();break;
   case 'restore':$('#restore').click();break;
   case 'sync':sync(true);break;
