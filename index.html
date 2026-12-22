@@ -664,6 +664,9 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .holdingGrid .gain{grid-column:span 2}
 .position>small,#previewHolding>small{font-size:12px;line-height:1.6}
 @media(max-width:540px){.holdingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.holdingGrid b{font-size:.92rem}}
+.estimateTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;color:#bbb;font-size:.86rem}.estimateTotals div{background:#111214;border-radius:9px;padding:12px}.estimateTotals b{display:block;color:#fff;font-size:1.12rem;margin-top:6px}.estimateTotals div:last-child b,.estimateRow .row b{color:var(--gold-hi)}
+.estimateRow{border-top:1px solid var(--line);padding:12px 0;line-height:1.7;overflow-wrap:anywhere}.estimateRow .row{gap:5px 16px;font-size:.94rem}.estimateName{font-weight:700;text-align:left}.estimateRow .split small{flex:none;max-width:42%}.estimates>small{display:block;margin-top:12px;line-height:1.6}
+@media(max-width:480px){.estimateTotals div{padding:8px}.estimateTotals b{font-size:.94rem}.estimateTotals{font-size:.78rem;gap:4px}}
 </style>
 </head>
 <body>
@@ -828,6 +831,7 @@ function valid(d){
    if(!x||!validId(x.id)||ids.has(x.id)||!str(x.title)|| !str(x.note,12000))return false;ids.add(x.id);
    if(key!=='projects'&&!isDate(x.date))return false;
    if(['tasks','logs','docs'].includes(key)&&!str(x.subject,48))return false;
+   if(key==='tasks'&&(![x.solved,x.questions].every(v=>v==null||(Number.isInteger(v)&&v>=0&&v<=999999))||(x.reflection!=null&&!str(x.reflection,500))))return false;
    if(key==='tasks'&&(typeof x.done!=='boolean'||!Number.isFinite(x.minutes)||x.minutes<0||x.minutes>1440))return false;
    if(key==='logs'&&(!Number.isSafeInteger(x.ms)||x.ms<=0||x.ms>DAY))return false;
    if(key==='events'&&(!kinds.includes(x.kind)||!str(x.time,5)||(x.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time))))return false;
@@ -1209,7 +1213,7 @@ function tag(s){return `<span class="tag" style="--tag:${subjectColor(s)}">${esc
 function taskRow(t){
  const running=t.id===state.timer.task&&state.timer.started;
  return `<div class="taskRow ${t.done?'checked':''}"><button role="checkbox" aria-checked="${t.done}" data-a="check:${t.id}" aria-label="${esc(t.title)} 완료" class="box">${t.done?icon('check',16):''}</button>
- <button class="itemTitle" data-a="edit:tasks:${t.id}"><span>${esc(t.title)}</span>${t.note?icon('file',15):''}</button>${tag(t.subject)}${t.minutes?`<small>${t.minutes}분</small>`:''}
+ <button class="itemTitle" data-a="edit:tasks:${t.id}"><span>${esc(t.title)}${t.questions?' · '+t.questions+'문항':''}</span>${t.note?icon('file',15):''}</button>${tag(t.subject)}${t.minutes?`<small>${t.minutes}분</small>`:''}
  ${!t.done?ib('focus:'+t.id,running?'일시정지':'이 과업 학습 시작',running?'pause':'play','focus',15):''}${ib('edit:tasks:'+t.id,'과업 편집','dots','',19)}</div>`
 }
 function agenda(mini=false){
@@ -1276,7 +1280,7 @@ function rollover(d,now){
      due=true;
      if(t.done){
       const next={...t,id:uid(),date,done:false,last:date,anchor:base};
-      delete next.moved;delete t.repeat;d.tasks.unshift(next);
+      delete next.moved;delete next.solved;delete next.reflection;delete t.repeat;d.tasks.unshift(next);
      }else{t.anchor=base;t.last=date}
      changed=true;
     }
@@ -1410,13 +1414,60 @@ function sectionNav(root,links){
  const html=`<nav class="sectionTabs" aria-label="${routes[root][1]} 세부 메뉴">${links.map(([id,label])=>`<a href="#${root}${id?'/'+id:''}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
  return {active,html}
 }
+function questionInput(name,label,value){
+ return input(label,name,value??'','number','min="0" max="999999" step="1" inputmode="numeric"')
+}
+function timeLabel(ms){
+ const sec=Math.round(ms/1000);
+ if(!sec&&ms>0)return '1초 미만';
+ return sec>=60?Math.floor(sec/60)+'분'+(sec%60?' '+sec%60+'초':''):sec+'초'
+}
+function differenceLabel(actual,plan){
+ const diff=Math.round((actual-plan)/1000)*1000;
+ return diff?timeLabel(Math.abs(diff))+(diff>0?' 초과':' 단축'):'예상과 일치'
+}
+function loggedTimes(){
+ const map=new Map();
+ for(const l of state.logs)if(l.taskId)map.set(l.taskId,(map.get(l.taskId)||0)+l.ms);
+ return map
+}
+function reviewRows(tasks,compact=false){
+ const times=loggedTimes(),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
+ const finished=rows.filter(r=>r.t.done&&r.actual>0&&!(state.timer.task===r.t.id&&timerMs()>0));
+ const total=fn=>finished.reduce((v,r)=>v+fn(r),0),expected=total(r=>r.plan),actual=total(r=>r.actual);
+ const summary=finished.length?`<div class="estimateTotals"><div>예상 합계<b>${timeLabel(expected)}</b></div><div>실제 합계<b>${timeLabel(actual)}</b></div><div>평균 절대 오차<b>${timeLabel(total(r=>Math.abs(r.actual-r.plan))/finished.length)}</b></div></div>
+ <p class="hint">완료 ${finished.length}건 · ${differenceLabel(actual,expected)} · 예상보다 오래 걸린 과업 ${finished.filter(r=>r.actual>r.plan).length}건</p>`:'<p class="hint">예상 시간을 입력하고 과업 옆 ▶로 측정한 뒤 기록을 저장하세요. 완료한 과업부터 평균 오차를 계산합니다.</p>';
+ const ordered=compact?[...finished,...rows.filter(r=>!finished.includes(r))].slice(0,5):rows;
+ return `<section class="card estimates">${head('clock',compact?'최근 7일 · 예상과 실제':'예상과 실제',compact?btn('go:analysis','상세 분석','next','textbtn'):btn('new:logs','기록 추가','plus','minor'))}
+ ${summary}
+ ${ordered.map(({t,plan,actual})=>{
+ const complete=t.done&&actual>0&&!(state.timer.task===t.id&&timerMs()>0);
+ const count=t.solved??null;
+ return `<div class="estimateRow">
+ <div class="split"><button class="estimateName" data-a="edit:tasks:${t.id}">${esc(t.title)} ${icon('edit',14)}</button><small>${brief(t.date)} · ${esc(t.subject)}</small></div>
+ <div class="row wrap"><span>예상 ${timeLabel(plan)}</span><span>${complete?'실제':'누적'} ${actual?timeLabel(actual):'미기록'}</span><b>${complete?differenceLabel(actual,plan):actual?'집계 중':t.done?'시간 미기록':'진행 중'}</b></div>
+ ${t.questions||count!=null?`<small>${t.questions?'계획 '+t.questions+'문항 · 문항당 '+timeLabel(plan/t.questions):''}${count!=null?'　'+(t.solved==null?'계획 수 기준 ': '풀이 '+count+'문항 ')+(count&&actual?'· 문항당 실제 '+timeLabel(actual/count):''):''}</small>`:''}
+ ${t.reflection?`<p class="hint">${esc(t.reflection)}</p>`:''}
+ <div class="row wrap">${btn('recordTask:'+t.id,'시간 입력','plus','textbtn')}${btn('reflect:'+t.id,t.reflection?'회고 수정':'회고 작성','edit','textbtn')}</div></div>`
+ }).join('')}
+ <small>과업 날짜 기준 · 여러 번 저장한 시간을 합산합니다. 평균 절대 오차는 과업마다 예상과 실제의 차이를 양수로 바꾸어 평균한 값입니다.</small></section>`
+}
+function reflectTask(t){
+ if(!t)return;
+ const ms=loggedTimes().get(t.id)||0;
+ modal('시간 예측 돌아보기',`<b>${esc(t.title)}</b><p>예상 ${t.minutes}분 · 실제 ${ms?timeLabel(ms):'미기록'}</p>${questionInput('solved','실제 풀이 문항 수 (누적)',t.solved)}
+ <label>시간 차이가 난 이유와 다음 계획<textarea name="reflection" maxlength="500" placeholder="예: 풀이 검토에 5분이 더 필요했다. 다음에는 검토 시간을 따로 잡자.">${esc(t.reflection)}</textarea></label>`,'저장',f=>{
+ t.solved=f.solved===''?null:+f.solved;t.reflection=f.reflection;popup.close();commit('회고를 저장했습니다.')
+ })
+}
+
 function studySection(part){
  if(part==='school')return `${examPanel()}<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>`;
  if(part==='review'){
  const start=monday(day),week=Array.from({length:7},(_,i)=>studyMs(add(start,i))).reduce((x,y)=>x+y,0);
  return ` <section class="card">${head('chart','학습 분석',btn('go:analysis','상세 분석','next','textbtn'))}
  <div class="split"><b>이번 주 · ${duration(week)}</b><span class="hint">오늘 ${duration(studyMs(day))}</span></div>${bars(start,7)}</section>
-${stats()}<div class="heatWide">${heatmap()}</div>`;
+${stats()}<div class="heatWide">${reviewRows(state.tasks.filter(t=>t.date>=add(day,-6)&&t.date<=day),true)}</div><div class="heatWide">${heatmap()}</div>`;
  }
  return `${scheduleMini()}<section class="card">${head('tasks','과업 관리')}${settingsStudy()}<p class="hint">지난 미완료 과업을 오늘로 옮깁니다. 반복 과업은 미완료 회차를 한 건으로 유지합니다.</p><div class="line"></div>${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">과업 추가에서 반복 주기를 선택하세요.</p>'}</section>`
 }
@@ -1476,7 +1527,7 @@ function analysisPage(){
  <strong class="total">${duration(total)}</strong><div class="hint">과업 완료 ${tasks.filter(t=>t.done).length} / ${tasks.length}건 · 하루 목표 ${duration(state.settings.goal*60000)}</div>
  ${count>1?bars(start,count):`<div class="bar mt"><i style="width:${Math.min(100,total/(state.settings.goal*600))}%"></i></div>`}
  </section><section class="card">${head('book','과목별 학습 시간')}${groups.map(([s,v])=>`<div class="subjectStats"><div class="split">${tag(s)}<b>${duration(v)}</b></div><div class="bar"><i style="background:${subjectColor(s)};width:${100*v/total}%"></i></div></div>`).join('')||empty('book','기록된 학습 시간이 없습니다.')}</section></div>
- <section class="card">${head('clock','학습 기록',btn('csv','CSV 내보내기','','textbtn'))}${logs.map(l=>`<button class="listRow" data-a="edit:logs:${l.id}"><small>${brief(l.date)}</small>${tag(l.subject)}<div class="flex"><b>${esc(l.title)}</b></div><b>${duration(l.ms)}</b>${icon('edit',16)}</button>`).join('')||empty('stop','저장된 기록이 없습니다.','타이머에서 기록을 누르거나 학습 시간을 직접 추가하세요.')}</section></div>`
+ ${reviewRows(tasks)}<section class="card">${head('clock','학습 기록',btn('csv','CSV 내보내기','','textbtn'))}${logs.map(l=>`<button class="listRow" data-a="edit:logs:${l.id}"><small>${brief(l.date)}</small>${tag(l.subject)}<div class="flex"><b>${esc(l.title)}</b></div><b>${duration(l.ms)}</b>${icon('edit',16)}</button>`).join('')||empty('stop','저장된 기록이 없습니다.','타이머에서 기록을 누르거나 학습 시간을 직접 추가하세요.')}</section></div>`
 }
 function monthGrid(compact=false){
  const start=shiftMonth(calDay,0),offset=dow(start),n=diff(shiftMonth(calDay,1),start);
@@ -1839,12 +1890,12 @@ function edit(key,id='',prefill={}){
  const x=orig||prefill;
  let body=input(key==='tasks'?'과업명':key==='projects'?'프로젝트명':'제목','title',x.title||'','text','required autofocus maxlength="120" placeholder="'+entity[key]+' 이름을 입력하세요"');
  switch(key){
-  case 'tasks':body+=`<div class="formPair">${dates(x.date||planDay)}${subjectField(x.subject)}</div>${input('예상 시간 (분, 선택)','minutes',x.minutes||'','number','min="1" max="1440"')}${note(x.note)}`;break;
+  case 'tasks':body+=`<div class="formPair">${dates(x.date||planDay)}${subjectField(x.subject)}</div><div class="formPair">${input('예상 시간 (분, 선택)','minutes',x.minutes||'','number','min="1" max="1440"')}${questionInput('questions','계획 문항 수 (선택)',x.questions||'')}</div>${note(x.note)}`;break;
   case 'events':body+=sel('일정 구분','kind',kinds,x.kind||'개인')+`<div class="formPair">${dates(x.date||calDay)}${input('시작 시각 (선택)','time',x.time,'time')}</div>`+note(x.note);
    if(orig)body+=btn('google:'+id,'Google 캘린더에 추가','calendar','minor');break;
   case 'logs':{
    const sec=x.ms?Math.floor(x.ms/1000):0;
-   body+=subjectField(x.subject)+dates(x.date||((page==='analysis'&&reference<day)?reference:day))+`<div class="formPair">${input('학습 시간 (분)','minutes',x.ms?Math.floor(sec/60):'','number','min="0" max="1440" required')}${input('초','seconds',sec%60,'number','min="0" max="59" required')}</div>`+note(x.note);break;
+   body+=sel('연결 과업','taskId',[['','연결 안 함'],...state.tasks.map(t=>[t.id,t.date+' · '+t.title])],x.taskId||'')+subjectField(x.subject)+dates(x.date||((page==='analysis'&&reference<day)?reference:day))+`<div class="formPair">${input('학습 시간 (분)','minutes',x.ms?Math.floor(sec/60):'','number','min="0" max="1440" required')}${input('초','seconds',sec%60,'number','min="0" max="59" required')}</div>`+note(x.note);break;
   }
   case 'projects':body+=dates(x.date||'',true)+`<div class="formPair">${sel('상태','phase',phases,x.phase)}${input('진행률 (%)','progress',x.progress||0,'number','min="0" max="100" required')}</div>`+note(x.note,'연구 내용과 다음 단계');break;
   case 'docs':body+=sel('상태','phase',['진행 중','완료'],x.phase||'완료')+subjectField(x.subject)+input('자료 주소 (선택)','url',x.url||'','url','maxlength="2048" placeholder="https://drive.google.com/…"')+note(x.note,'노트')+(x.attachment?'<p class="hint">첨부파일 · '+esc(x.attachment.name)+'</p>':'<label>파일 첨부 (선택, 최대 20MB)<input name="attach" type="file"></label><small>'+(hosted?'개인 계정에':'현재 기기의 브라우저에')+' 저장합니다. 백업 파일에는 첨부파일의 이름과 참조 정보만 포함됩니다.</small>')+'<a href="https://drive.google.com/" rel="noopener" target="_blank" class="source">Google 드라이브 열기</a>';break;
@@ -1858,7 +1909,7 @@ function edit(key,id='',prefill={}){
   if(key==='tasks'){
    if(data.repeat!==orig?.repeat||data.date!==orig?.date){data.anchor=data.last=data.date;data.moved=''}
    if(data.repeat==='weekday'&&[0,6].includes(dow(data.anchor||orig?.anchor||data.date)))throw Error('평일 반복은 월~금 중에서 시작일을 지정하세요.');
-   data.done=orig?.done||false;data.minutes=+f.minutes;planDay=f.date;planFilter='전체'}
+   data.done=orig?.done||false;data.minutes=+f.minutes;data.questions=+f.questions;planDay=f.date;planFilter='전체'}
   if(key==='events'){calDay=f.date;if(f.kind==='시험')state.settings.exam=data.id}
   if(key==='projects'){data.progress=f.phase==='완료'?100:+f.progress;if(data.progress===100)data.phase='완료';filter=''}
   if(key==='docs'){
@@ -1885,7 +1936,7 @@ function edit(key,id='',prefill={}){
 
   }
   if(key==='logs'){
-   data.ms=(+f.minutes*60+Number(f.seconds))*1000;delete data.seconds;delete data.minutes;
+   data.book=taskById(f.taskId)?.book||"";data.ms=(+f.minutes*60+Number(f.seconds))*1000;delete data.seconds;delete data.minutes;
    if(data.date>day)throw Error('미래 날짜의 학습 시간은 기록할 수 없습니다.');
    if(!(data.ms>0&&data.ms<=DAY))throw Error('1초 이상 24시간 이하로 입력하세요.');reference=f.date
   }
@@ -1954,10 +2005,10 @@ function finishDialog(){
   let cur=a;
   while(cur<b){let date=today(cur),end=Math.min(b,mid(date)+DAY);totalByDate.set(date,(totalByDate.get(date)||0)+end-cur);cur=end}
  }
- modal('학습 시간 기록',`<strong class="total">${elapsedText(ms)}</strong>${totalByDate.size>1?'<small>자정을 기준으로 날짜별로 나누어 저장합니다.</small>':''}${input('제목','title',task?.title||t.subject+' 집중 학습','text','required maxlength="120"')}${subjectField(t.subject)}${note()}${task&&!task.done?'<label class="checklabel"><input name="done" type="checkbox"> 연결된 과업도 완료하기</label>':''}`,'기록 저장',f=>{
+ modal('학습 시간 기록',`<strong class="total">${elapsedText(ms)}</strong>${totalByDate.size>1?'<small>자정을 기준으로 날짜별로 나누어 저장합니다.</small>':''}${input('제목','title',task?.title||t.subject+' 집중 학습','text','required maxlength="120"')}${subjectField(t.subject)}${task?`${task.minutes?'<p class="hint">예상 '+task.minutes+'분 · 이번 기록 포함 누적 '+timeLabel(ms+(loggedTimes().get(task.id)||0))+'</p>':''}${questionInput('solved','지금까지 푼 문항 수 (누적, 선택)',task.solved)}`:''}${note()}${task&&!task.done?'<label class="checklabel"><input name="done" type="checkbox"> 연결된 과업도 완료하기</label>':''}`,'기록 저장',f=>{
   if(!f.title||!f.subject)throw Error('제목과 과목을 입력하세요.');
   for(const [date,amount] of totalByDate){let rest=amount;while(rest>0){state.logs.unshift({id:uid(),taskId:task?.id||'',book:task?.book||'',date,title:f.title,subject:f.subject,note:f.note,ms:Math.min(DAY,rest)});rest-=DAY}}
-  if(task&&f.done)task.done=true;
+  if(task){task.solved=f.solved===''?null:+f.solved;if(f.done)task.done=true}
   state.timer=blankTimer(f.subject);popup.close();commit('학습 기록을 저장했습니다.')
  })
 }
@@ -2075,6 +2126,8 @@ function action(cmd){
   case 'gradeMetric':gradeMetric=k;render();break;
   case 'gradeSubject':gradeSubject=[...new Set(gradeItems().filter(r=>r.kind===gradeKind).sort((a,b)=>a.date.localeCompare(b.date)).map(r=>r.subject))][+k];render();break;
   case 'gradeRemove':confirmAction('성적 삭제','선택한 시험 기록을 삭제하시겠습니까?','삭제',()=>{state.grades=gradeItems().filter(r=>r.id!==k);commit('성적을 삭제했습니다.')});break;
+  case 'reflect':reflectTask(taskById(k));break;
+  case 'recordTask':{const t=taskById(k);if(t)edit('logs','',{title:t.title,subject:t.subject,taskId:t.id,date:t.date>day?day:t.date});break}
   case 'school':schoolEdit();break;
   case 'selectExam':state.settings.exam=k;commit();break;
   case 'examTask':edit('tasks','',{date:day,exam:k});break;
