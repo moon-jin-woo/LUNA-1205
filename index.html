@@ -665,7 +665,30 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .position>small,#previewHolding>small{font-size:12px;line-height:1.6}
 @media(max-width:540px){.holdingGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.holdingGrid b{font-size:.92rem}}
 .estimateTotals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;color:#bbb;font-size:.86rem}.estimateTotals div{background:#111214;border-radius:9px;padding:12px}.estimateTotals b{display:block;color:#fff;font-size:1.12rem;margin-top:6px}.estimateTotals div:last-child b,.estimateRow .row b{color:var(--gold-hi)}
-.estimateRow{border-top:1px solid var(--line);padding:12px 0;line-height:1.7;overflow-wrap:anywhere}.estimateRow .row{gap:5px 16px;font-size:.94rem}.estimateName{font-weight:700;text-align:left}.estimateRow .split small{flex:none;max-width:42%}.estimates>small{display:block;margin-top:12px;line-height:1.6}
+.estimates{container-type:inline-size}
+.estimateRow{display:grid;grid-template-columns:minmax(0,1fr) max-content minmax(0,1.25fr) max-content;align-items:center;gap:2px 2cqw;border-top:1px solid var(--line);padding:6px 0;line-height:1.4;overflow-wrap:anywhere}
+.estimateMeta,.estimateName,.estimateRow .row{display:flex;align-items:center;gap:6px;min-width:0}
+.estimateMeta{gap:12px;flex-wrap:wrap}
+.estimateName{font-weight:700;text-align:left}.estimateName svg{flex:none;color:var(--muted)}
+.estimateRow .row{font-size:.92rem;gap:4px 12px}
+.estimateRow .estimateActions{grid-column:4;gap:3px}
+.estimateActions button{white-space:nowrap}
+.estimateRow .hint{grid-column:1/-1;grid-row:2;margin:0 0 4px}
+.estimates>small{display:block;margin-top:6px;line-height:1.45}
+@container (min-width:840px) and (max-width:1080px){.estimateRow{column-gap:10px;grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr) max-content}.estimateRow .row,.estimateMeta{gap:6px}.estimateName{font-size:14px}.estimateActions button{padding-inline:3px}}
+@container (max-width:839px){
+.estimateRow{grid-template-columns:minmax(0,1fr) auto;gap:5px 10px}
+.estimateRow .estimateActions{grid-column:2;grid-row:1}
+.estimateRow .hint{grid-row:auto}
+.estimateRow .estimatePace{grid-column:2;grid-row:2;text-align:right}
+}
+@container (max-width:620px){
+.estimateRow{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+.estimateMeta{width:100%;justify-content:space-between}
+.estimateRow .estimatePace{text-align:left}
+.estimateRow .hint{order:5;width:100%}
+.estimateRow .row{gap:4px 8px;font-size:.86rem}
+}
 @media(max-width:480px){.estimateTotals div{padding:8px}.estimateTotals b{font-size:.94rem}.estimateTotals{font-size:.78rem;gap:4px}}
 </style>
 </head>
@@ -1444,11 +1467,11 @@ function reviewRows(tasks,compact=false){
  const complete=t.done&&actual>0&&!(state.timer.task===t.id&&timerMs()>0);
  const count=t.solved??null;
  return `<div class="estimateRow">
- <div class="split"><button class="estimateName" data-a="edit:tasks:${t.id}">${esc(t.title)} ${icon('edit',14)}</button><small>${brief(t.date)} · ${esc(t.subject)}</small></div>
+ <div class="estimateMeta"><button class="estimateName" title="${esc(t.title)}" data-a="edit:tasks:${t.id}">${esc(t.title)} ${icon('edit',14)}</button><small>${brief(t.date)} · ${esc(t.subject)}</small></div>
  <div class="row wrap"><span>예상 ${timeLabel(plan)}</span><span>${complete?'실제':'누적'} ${actual?timeLabel(actual):'미기록'}</span><b>${complete?differenceLabel(actual,plan):actual?'집계 중':t.done?'시간 미기록':'진행 중'}</b></div>
- ${t.questions||count!=null?`<small>${t.questions?'계획 '+t.questions+'문항 · 문항당 '+timeLabel(plan/t.questions):''}${count!=null?'　'+(t.solved==null?'계획 수 기준 ': '풀이 '+count+'문항 ')+(count&&actual?'· 문항당 실제 '+timeLabel(actual/count):''):''}</small>`:''}
+ ${t.questions||count!=null?`<small class="estimatePace">${t.questions?'계획 '+t.questions+'문항 · 문항당 '+timeLabel(plan/t.questions):''}${count!=null?(t.questions?'　':'')+(t.solved==null?'계획 수 기준 ': '풀이 '+count+'문항 ')+(count&&actual?'· 문항당 실제 '+timeLabel(actual/count):''):''}</small>`:''}
  ${t.reflection?`<p class="hint">${esc(t.reflection)}</p>`:''}
- <div class="row wrap">${btn('recordTask:'+t.id,'시간 입력','plus','textbtn')}${btn('reflect:'+t.id,t.reflection?'회고 수정':'회고 작성','edit','textbtn')}</div></div>`
+ <div class="row estimateActions">${btn('recordTask:'+t.id,'시간 입력','plus','textbtn')}${btn('reflect:'+t.id,t.reflection?'회고 수정':'회고 작성','edit','textbtn')}</div></div>`
  }).join('')}
  <small>과업 날짜 기준 · 여러 번 저장한 시간을 합산합니다. 평균 절대 오차는 과업마다 예상과 실제의 차이를 양수로 바꾸어 평균한 값입니다.</small></section>`
 }
