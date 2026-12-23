@@ -831,7 +831,7 @@ function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
 const routes={grades:['chart','성적 관리'],other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],archive:['folder','아카이브'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
 function readRoute(){const h=location.hash.slice(1).split('/')[0];if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
-let day=today(),page=readRoute(),planDay=day,calDay=day,period='week',reference=day,planFilter='전체',filter='',saved=true;
+let day=today(),page=readRoute(),planDay=day,calDay=day,period='day',reference=day,planFilter='전체',filter='',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
 function load(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
 function remember(key,val){try{localStorage.setItem(key,JSON.stringify(val));return true}catch{return false}}
@@ -1449,19 +1449,19 @@ function differenceLabel(actual,plan){
  const diff=Math.round((actual-plan)/1000)*1000;
  return diff?timeLabel(Math.abs(diff))+(diff>0?' 초과':' 단축'):'예상과 일치'
 }
-function loggedTimes(){
+function loggedTimes(date){
  const map=new Map();
- for(const l of state.logs)if(l.taskId)map.set(l.taskId,(map.get(l.taskId)||0)+l.ms);
+ for(const l of state.logs)if(l.taskId&&(!date||l.date===date))map.set(l.taskId,(map.get(l.taskId)||0)+l.ms);
  return map
 }
 function reviewRows(tasks,compact=false){
- const times=loggedTimes(),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
+ const times=loggedTimes(compact?day:null),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
  const finished=rows.filter(r=>r.t.done&&r.actual>0&&!(state.timer.task===r.t.id&&timerMs()>0));
  const total=fn=>finished.reduce((v,r)=>v+fn(r),0),expected=total(r=>r.plan),actual=total(r=>r.actual);
  const summary=finished.length?`<div class="estimateTotals"><div>예상 합계<b>${timeLabel(expected)}</b></div><div>실제 합계<b>${timeLabel(actual)}</b></div><div>평균 절대 오차<b>${timeLabel(total(r=>Math.abs(r.actual-r.plan))/finished.length)}</b></div></div>
  <p class="hint">완료 ${finished.length}건 · ${differenceLabel(actual,expected)} · 예상보다 오래 걸린 과업 ${finished.filter(r=>r.actual>r.plan).length}건</p>`:'<p class="hint">예상 시간을 입력하고 과업 옆 ▶로 측정한 뒤 기록을 저장하세요. 완료한 과업부터 평균 오차를 계산합니다.</p>';
- const ordered=compact?[...finished,...rows.filter(r=>!finished.includes(r))].slice(0,5):rows;
- return `<section class="card estimates">${head('clock',compact?'최근 7일 · 예상과 실제':'예상과 실제',compact?btn('go:analysis','상세 분석','next','textbtn'):btn('new:logs','기록 추가','plus','minor'))}
+ const ordered=compact?[...finished,...rows.filter(r=>!finished.includes(r))]:rows;
+ return `<section class="card estimates">${head('clock',compact?'오늘 · 예상과 실제':'예상과 실제',compact?btn('logday:'+day,'상세 분석','next','textbtn'):btn('new:logs','기록 추가','plus','minor'))}
  ${summary}
  ${ordered.map(({t,plan,actual})=>{
  const complete=t.done&&actual>0&&!(state.timer.task===t.id&&timerMs()>0);
@@ -1473,7 +1473,7 @@ function reviewRows(tasks,compact=false){
  ${t.reflection?`<p class="hint">${esc(t.reflection)}</p>`:''}
  <div class="row estimateActions">${btn('recordTask:'+t.id,'시간 입력','plus','textbtn')}${btn('reflect:'+t.id,t.reflection?'회고 수정':'회고 작성','edit','textbtn')}</div></div>`
  }).join('')}
- <small>과업 날짜 기준 · 여러 번 저장한 시간을 합산합니다. 평균 절대 오차는 과업마다 예상과 실제의 차이를 양수로 바꾸어 평균한 값입니다.</small></section>`
+ <small>${compact?"오늘 과업에 오늘 저장한 기록 기준":"과업 날짜 기준"} · 여러 번 저장한 시간을 합산합니다. 평균 절대 오차는 과업마다 예상과 실제의 차이를 양수로 바꾸어 평균한 값입니다.</small></section>`
 }
 function reflectTask(t){
  if(!t)return;
@@ -1487,10 +1487,12 @@ function reflectTask(t){
 function studySection(part){
  if(part==='school')return `${examPanel()}<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>`;
  if(part==='review'){
- const start=monday(day),week=Array.from({length:7},(_,i)=>studyMs(add(start,i))).reduce((x,y)=>x+y,0);
- return ` <section class="card">${head('chart','학습 분석',btn('go:analysis','상세 분석','next','textbtn'))}
- <div class="split"><b>이번 주 · ${duration(week)}</b><span class="hint">오늘 ${duration(studyMs(day))}</span></div>${bars(start,7)}</section>
-${stats()}<div class="heatWide">${reviewRows(state.tasks.filter(t=>t.date>=add(day,-6)&&t.date<=day),true)}</div><div class="heatWide">${heatmap()}</div>`;
+ const subjects=new Map();
+ for(const l of state.logs)if(l.date===day)subjects.set(l.subject,(subjects.get(l.subject)||0)+l.ms);
+ if(pendingMs(day))subjects.set(state.timer.subject,(subjects.get(state.timer.subject)||0)+pendingMs(day));
+ return `${stats()}<section class="card">${head('chart','오늘의 과목별 학습 시간',btn('logday:'+day,'상세 분석','next','textbtn'))}
+ ${[...subjects].sort((a,b)=>b[1]-a[1]).map(([name,ms])=>`<div class="subjectStats split">${tag(name)}<b>${duration(ms)}</b></div>`).join('')||'<p class="hint">오늘 기록한 학습 시간이 없습니다.</p>'}</section>
+ <div class="heatWide">${reviewRows(state.tasks.filter(t=>t.date===day),true)}</div><div class="heatWide">${heatmap()}</div>`;
  }
  return `${scheduleMini()}<section class="card">${head('tasks','과업 관리')}${settingsStudy()}<p class="hint">지난 미완료 과업을 오늘로 옮깁니다. 반복 과업은 미완료 회차를 한 건으로 유지합니다.</p><div class="line"></div>${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">과업 추가에서 반복 주기를 선택하세요.</p>'}</section>`
 }
@@ -1507,7 +1509,7 @@ function dashboard(){
  const list=taskList(day),done=list.filter(t=>t.done).length;
  const events=state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time));
 
- return `<div class="page-head studyHead"><h1>학습</h1><div class="row">${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
+ return `<div class="page-head studyHead"><h1>학습</h1><div class="row">${btn('shortcuts','단축키','','textbtn')}${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
  ${tabs.html}<div class="studyGrid tidyStudy">
  ${tabs.active?studySection(tabs.active):`<section class="card studyMonth">${monthGrid(true)}
  <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${btn('go:calendar','일정 관리','calendar','textbtn')}</div>
@@ -2139,9 +2141,21 @@ function alerts(){
  const due=upcoming().filter(e=>diff(e.date,day)<=7),tasks=state.tasks.filter(t=>!t.done&&t.date<=day);
  modal('일정 및 과업 알림',`<h3>7일 이내 일정</h3>${due.map(eventRow).join('')||'<p class="hint">예정된 일정이 없습니다.</p>'}<h3>오늘까지 미완료 과업</h3>${tasks.map(t=>btn('edit:tasks:'+t.id,brief(t.date)+' · '+t.title,'square','listRow')).join('')||'<p class="hint">남은 과업이 없습니다.</p>'}`)
 }
+const studyKeys={
+ KeyT:['오늘 과업 추가','home-task'],KeyE:['일정 추가','new:events'],
+ KeyS:['학습 첫 화면','go:overview'],KeyR:['오늘의 학습 통계','go:overview/review'],
+ KeyL:['학습 기록 추가','new:logs']
+};
+document.addEventListener('keydown',e=>{
+ if(e.defaultPrevented||e.repeat||e.isComposing||!e.shiftKey||e.ctrlKey||e.metaKey||e.altKey||
+ document.querySelector('dialog[open]')||e.target.isContentEditable||e.target.closest('input,textarea,select,[role=textbox]'))return;
+ const cmd=e.code==='Slash'?'shortcuts':studyKeys[e.code]?.[1];
+ if(cmd){e.preventDefault();closeMenus();action(cmd)}
+});
 function action(cmd){
  const [a,k,id]=cmd.split(':');
  switch(a){
+  case 'shortcuts':modal('학습 단축키',Object.entries(studyKeys).map(([code,[label]])=>`<p class="split"><span>${label}</span><kbd>Shift + ${code.slice(3)}</kbd></p>`).join('')+'<p class="split">단축키 안내<kbd>Shift + /</kbd></p>');break;
   case 'storageInfo':storageInfo();break;
   case 'installApp':installApp();break;
   case 'gradeEdit':gradeEditor(k);break;
