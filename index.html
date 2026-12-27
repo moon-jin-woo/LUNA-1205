@@ -631,6 +631,7 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .saveLine{font-size:.82rem;color:#aaa;padding:14px 0;text-align:right}
 .studyGrid .row.wrap button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:36px}
 @media(max-width:640px){.reader{grid-template-columns:minmax(0,1fr)}.reader nav{max-height:170px;overflow:auto;border-bottom:1px solid #514634}.reader nav,.reader article{padding:12px}.heatGrid{gap:2px}.scale{font-size:11px}.school{font-size:12px}}
+.gradeReport{min-width:0;max-width:100%}.gradeReport details{border-top:1px solid #383838;padding:14px 0}.gradeReport summary{cursor:pointer;line-height:2}.gradeReport summary b{display:inline-block;margin-left:10px}.gradeScroll{overflow:auto;margin:12px 0}.gradeScroll table{width:100%;white-space:nowrap;font-size:13px;text-align:right;border-spacing:0;font-variant-numeric:tabular-nums}.gradeScroll :is(th,td){padding:8px;border-bottom:1px solid #333}.gradeScroll th{color:#bbb;font-weight:500}.gradeScroll tr>:first-child{position:sticky;left:0;background:#1b1b1c;text-align:left}.gradeScroll button{padding:0;color:#ffdb75;font-size:13px}
 .gradePlot{overflow:auto;margin-top:18px}.gradePlot svg{display:block;margin:auto}.gradePlot text{font-size:11px;text-anchor:middle;fill:#c3c3c3}.gradePlot+small{display:block}
 @media(max-width:420px){.studyHead .row{gap:4px}.studyHead .row button{font-size:12px;padding-inline:7px}.studyHead .row button svg{display:none}}
 .sectionTabs{display:flex;gap:clamp(12px,2vw,30px);border-bottom:1px solid var(--line);margin:0 0 18px}
@@ -1383,13 +1384,65 @@ function importGrades(){
  });
  });
 }
+const gradeFields=[
+ ['credit','학점',/(\d+)학점/],['place','석차',/석차\s*(\d+)/],
+ ['people','수강자 수',/석차\s*\d+\s*\/\s*(\d+)/],['avg','과목 평균',/과목 평균\s*([\d.]+)/],
+ ['midterm','중간 (100점 기준)',/중간\s*([\d.]+)/],['finalExam','기말 (100점 기준)',/기말\s*([\d.]+)/]
+];
+function gradeData(r){
+ const n=r.note||'',d={};
+ for(const [key,,rx] of gradeFields){
+ const x=Object.hasOwn(r,key)?r[key]:n.match(rx)?.[1];
+ d[key]=x!=null&&x!==''&&Number.isFinite(+x)?+x:null;
+ }
+ const raw=Object.hasOwn(r,'practical')?r.practical:n.match(/^수행 +([\d., ]+)$/m)?.[1];
+ const scores=String(raw||'').split(',').filter(x=>x.trim()).map(Number);
+ const weights=(n.match(/^반영 비율\(%\) +([\d., ]+)$/m)?.[1]||'').split(',').map(Number).slice(+/중간\s*\d/.test(n)+ +/기말\s*\d/.test(n));
+ const weighted=weights.length===scores.length&&weights.every(x=>x>0);
+ d.parts=scores.every(x=>x>=0&&x<=100)?scores:[];
+ d.practice=d.parts.length?d.parts.reduce((a,x,i)=>a+x*(weighted?weights[i]:1),0)/(weighted?weights.reduce((a,b)=>a+b,0):scores.length):null;
+ d.weighted=weighted;
+ return d;
+}
+function gradeExtra(g){
+ const d=gradeData(g||{});
+ return `<details open><summary>학점 · 석차 · 평가별 점수</summary><div class="formPair mt">${gradeFields.map(([k,label],i)=>input(label,k,d[k]??'','number',i<3?'min="1" step="1"':'min="0" step="0.01" max="'+(i===3?1000:100)+'"')).join('')}</div>${input('수행평가 점수 (100점 기준, 쉼표로 구분)','practical',d.parts.join(', '),'text','maxlength="250"')}</details>`;
+}
+function gradeSummary(items){
+ if(!items.length)return '';
+ const groups=new Map();
+ for(const r of items){
+ const key=r.date.slice(0,4)+' '+r.title;
+ if(!groups.has(key))groups.set(key,[]);
+ groups.get(key).push({...r,...gradeData(r)});
+ }
+ const fmt=x=>x==null?'—':+x.toFixed(2);
+ const pct=r=>r.place>0&&r.people>=r.place?100*r.place/r.people:null;
+ const signed=x=>(x>0?'+':'')+fmt(x);
+ const terms=[...groups.values()].reverse();
+ return `<section class="card gradeReport">${head('chart','내신 성적표','<small>시험별 집계</small>')}${terms.map((rows,i)=>{
+ let units=0,total=0,missing=0;
+ for(const r of rows)if(r.rank&&r.score!==null){if(r.credit>0){units+=r.credit;total+=r.rank*r.credit}else missing++}
+ const body=rows.map(r=>{
+ const prev=terms[i+1]?.find(x=>x.subject===r.subject);
+ const diff=prev&&pct(prev)!=null&&pct(r)!=null?pct(r)-pct(prev):null;
+ return `<tr><td>${btn('gradeEdit:'+r.id,r.subject,'','textbtn')}</td><td>${r.credit??'—'}</td><td>${r.score??'P'}</td><td>${r.rank??'—'}</td><td>${r.place?r.place+' / '+(r.people||'—'):'—'}</td><td>${pct(r)==null?'—':pct(r).toFixed(2)+'%'}</td><td>${diff==null?'—':signed(diff)+'%p'}</td><td>${fmt(r.avg)}</td><td>${r.avg==null||r.score==null?'—':signed(r.score-r.avg)}</td><td>${fmt(r.midterm)}</td><td>${fmt(r.finalExam)}</td><td>${fmt(r.practice)}${r.practice!=null&&!r.weighted?'*':''}</td></tr>`
+ }).join('');
+ return `<details ${i?'':'open'}><summary>${esc(rows[0].title)} · ${rows.length}과목 <b class="accent">${units?'가중 평균 '+(total/units).toFixed(2)+'등급 · '+units+'학점':'산출 학점 없음'}</b></summary>
+ ${missing?'<p class="hint">학점 미입력 '+missing+'과목 제외</p>':''}
+ <div class="gradeScroll"><table><thead><tr>${'과목 학점 점수 등급 석차/인원 상위 이전대비 평균 평균대비 중간 기말 수행평균'.split(' ').map(x=>'<th>'+x+'</th>').join('')}</tr></thead><tbody>${body}</tbody></table></div></details>`
+ }).join('')}<small>과목명을 누르면 편집할 수 있습니다. 같은 연도와 시험명으로 묶고 등급과 학점이 있는 과목만 가중 평균에 포함합니다.<br>상위 비율은 석차 ÷ 수강자 수입니다. 직전 시험 대비 음수는 순위 상승을 뜻합니다. 수행평가는 반영 비율을 적용하며 *는 단순 평균입니다.</small></section>`;
+}
 function gradeEditor(id){
  const g=gradeItems().find(x=>x.id===id);
  modal(g?'성적 편집':'성적 추가',sel('시험 구분','kind',['내신','모의고사'],g?.kind||gradeKind)+input('시험명','title',g?.title||'','text','required maxlength="80" placeholder="예: 1학기 중간고사"')+
  `<div class="formPair">${dates(g?.date||day)}${subjectField(g?.subject||gradeSubject||'국어')}</div>
  <div class="formPair">${(g?.score===null?'<p>이수 P</p>':input('원점수','score',g?.score??'','number','required min="0" max="1000" step="0.01"'))}${input('만점','max',g?.max??100,'number','required min="0.01" max="1000" step="0.01"')}</div>`+
- input('등급 (선택)','rank',g?.rank||'','number','min="1" max="9" step="1"')+note(g?.note||''),'저장',f=>{
+ input('등급 (선택)','rank',g?.rank||'','number','min="1" max="9" step="1"')+gradeExtra(g)+note(g?.note||''),'저장',f=>{
  if(!f.title||!f.subject||+f.score>+f.max)throw Error('시험명, 과목과 만점 범위를 확인하세요.');
+ if(f.place&&f.people&&+f.place>+f.people)throw Error('석차가 수강자 수보다 큽니다.');
+ if(f.avg&&+f.avg>+f.max)throw Error('과목 평균이 만점을 초과합니다.');
+ if(f.practical&&f.practical.split(',').some(x=>!/^\d+(?:\.\d+)?$/.test(x.trim())||+x>100))throw Error('수행평가 점수는 0~100 사이의 숫자를 쉼표로 구분하세요.');
  const item={...f,id:g?.id||uid(),score:g?.score===null?null:+f.score,max:+f.max,rank:g?.score===null?null:+f.rank||null};
  const grades=g?gradeItems().map(r=>r.id===id?item:r):[item,...gradeItems()];
  if(byteSize({...state,grades})>syncLimit)throw Error('동기화 용량이 부족합니다. 기타에서 저장 공간을 확인하세요.');
@@ -1415,6 +1468,7 @@ function gradePage(){
  if(!names.includes(gradeSubject))gradeSubject=names[0]||'';
  const list=items.filter(r=>r.subject===gradeSubject);
  return `<div class="stack"><div class="row wrap split">${switcher(['내신','모의고사'],gradeKind,'gradeKind')}<div class="row wrap">${btn('gradeImport','성적 가져오기','','minor')}${btn('gradeEdit','성적 추가','plus','primary')}</div></div>
+ ${gradeKind==='내신'?gradeSummary(items):''}
  <section class="card">${head('chart','성적 변화',switcher(['점수','등급'],gradeMetric,'gradeMetric'))}
  <div class="row wrap">${names.map((s,i)=>btn('gradeSubject:'+i,s,'',s===gradeSubject?'primary':'btn')).join('')}</div>${gradeChart(list)}</section>
  <section class="card">${head('book','시험 기록','<small>'+list.length+'건</small>')}
