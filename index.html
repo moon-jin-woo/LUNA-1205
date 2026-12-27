@@ -846,7 +846,7 @@ function valid(d){
  if(d?.v!==1||!s||!str(s.name,32)||!Number.isInteger(s.goal)||s.goal<1||s.goal>1440||!Object.hasOwn(places,s.city)||!Array.isArray(s.watch)||s.watch.length>7||!s.watch.every(validStock)||typeof s.showWeather!=='boolean'||typeof s.showMarket!=='boolean')return false;
  if(!t||!str(t.subject,48)||!(t.task===''||validId(t.task))||!Number.isSafeInteger(t.started)||t.started<0||t.started>Date.now()+86400000||!Array.isArray(t.segments)||!t.segments.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isSafeInteger)&&p[0]>=0&&p[1]>=p[0]&&p[1]<Date.now()+DAY&&p[1]-p[0]<=DAY*365))return false;
  if(d.holdings!==undefined&&(!d.holdings||typeof d.holdings!=='object'||Array.isArray(d.holdings)||!Object.entries(d.holdings).every(([k,h])=>validStock(k)&&h&&[h.avg,h.qty].every(v=>Number.isFinite(v)&&v>=1e-8&&v<=1e12))))return false;
- if(d.grades!==undefined&&(!Array.isArray(d.grades)||!d.grades.every(r=>r&&validId(r.id)&&isDate(r.date)&&str(r.title,80)&&str(r.subject,48)&&str(r.note,12000)&&['내신','모의고사'].includes(r.kind)&&Number.isFinite(r.score)&&Number.isFinite(r.max)&&r.score>=0&&r.max>0&&r.score<=r.max&&(r.rank===null||(Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=9)))))return false;
+ if(d.grades!==undefined&&(!Array.isArray(d.grades)||!d.grades.every(r=>r&&validId(r.id)&&isDate(r.date)&&str(r.title,80)&&str(r.subject,48)&&str(r.note,12000)&&['내신','모의고사'].includes(r.kind)&&(Number.isFinite(r.score)||(r.score===null&&r.rank===null))&&Number.isFinite(r.max)&&r.score>=0&&r.max>0&&r.score<=r.max&&(r.rank===null||(Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=9)))))return false;
  const ids=new Set();
  for(const key of ['tasks','logs','events','projects','docs']){
   if(!Array.isArray(d[key]))return false;
@@ -1361,21 +1361,43 @@ function examPanel(){
 let gradeKind='내신',gradeSubject='',gradeMetric='점수',installRequest=null;
 const syncLimit=950000,byteSize=x=>new TextEncoder().encode(JSON.stringify(x)).length;
 const gradeItems=()=>state.grades||[];
+function importGrades(){
+ modal('내신 성적 가져오기','<label>LUNA 성적 파일 (.json)<input type="file" name="file" accept=".json" required></label><p class="hint">시험명과 과목이 같은 기존 기록은 유지합니다. 다음 화면에서 확인 후 저장합니다.</p>','미리보기',async ({file})=>{
+ if(file.size>1000000)throw Error('파일 크기를 확인하세요.');
+ let rows;
+ try{rows=JSON.parse(await file.text())}catch{throw Error('JSON 성적 파일을 선택하세요.')}
+ if(!Array.isArray(rows)||!rows.length||rows.length>300)throw Error('성적 목록을 확인하세요.');
+ const fresh=[],original=state,old=gradeItems();
+ for(const r of rows){
+ if(!r||!str(r.title,80)||!r.title.trim()||!str(r.subject,48)||!r.subject.trim()||!isDate(r.date)||!str(r.note,12000)||!(r.score===null||Number.isFinite(r.score)&&r.score>=0&&r.score<=100)||!(r.rank===null||Number.isInteger(r.rank)&&r.rank>=1&&r.rank<=9)||r.score===null&&r.rank!==null)throw Error('과목별 입력값을 확인하세요.');
+ const {title,subject,date,score,rank,note}=r;
+ if(![...old,...fresh].some(x=>x.kind==='내신'&&x.title===title&&x.subject===subject))fresh.push({id:uid(),kind:'내신',title,subject,date,score,rank,note,max:100});
+ }
+ if(!fresh.length)throw Error('모두 등록된 성적입니다.');
+ const grades=[...fresh,...old],next={...state,grades};
+ if(!valid(next)||byteSize(next)>syncLimit)throw Error('저장 공간과 성적 형식을 확인하세요.');
+ const preview=fresh.map(r=>`<details><summary>${esc(r.title)} · ${esc(r.subject)} · ${r.score===null?'이수 P':r.score+'점'} ${r.rank?r.rank+'등급':''}</summary><p style="white-space:pre-line">${esc(r.note)}</p></details>`).join('');
+ modal('성적 확인',`<p>추가 ${fresh.length}건 · 중복 제외 ${rows.length-fresh.length}건</p>`+preview,'일괄 등록',()=>{
+ if(state!==original||state.grades&&state.grades!==old||byteSize({...state,grades})>syncLimit)throw Error('데이터가 변경되었습니다. 다시 시도하세요.');
+ state.grades=grades;gradeKind='내신';gradeSubject=fresh[0].subject;gradeMetric='점수';popup.close();commit('내신 성적을 등록했습니다.');
+ });
+ });
+}
 function gradeEditor(id){
  const g=gradeItems().find(x=>x.id===id);
  modal(g?'성적 편집':'성적 추가',sel('시험 구분','kind',['내신','모의고사'],g?.kind||gradeKind)+input('시험명','title',g?.title||'','text','required maxlength="80" placeholder="예: 1학기 중간고사"')+
  `<div class="formPair">${dates(g?.date||day)}${subjectField(g?.subject||gradeSubject||'국어')}</div>
- <div class="formPair">${input('원점수','score',g?.score??'','number','required min="0" max="1000" step="0.01"')}${input('만점','max',g?.max??100,'number','required min="0.01" max="1000" step="0.01"')}</div>`+
+ <div class="formPair">${(g?.score===null?'<p>이수 P</p>':input('원점수','score',g?.score??'','number','required min="0" max="1000" step="0.01"'))}${input('만점','max',g?.max??100,'number','required min="0.01" max="1000" step="0.01"')}</div>`+
  input('등급 (선택)','rank',g?.rank||'','number','min="1" max="9" step="1"')+note(g?.note||''),'저장',f=>{
  if(!f.title||!f.subject||+f.score>+f.max)throw Error('시험명, 과목과 만점 범위를 확인하세요.');
- const item={...f,id:g?.id||uid(),score:+f.score,max:+f.max,rank:+f.rank||null};
+ const item={...f,id:g?.id||uid(),score:g?.score===null?null:+f.score,max:+f.max,rank:g?.score===null?null:+f.rank||null};
  const grades=g?gradeItems().map(r=>r.id===id?item:r):[item,...gradeItems()];
  if(byteSize({...state,grades})>syncLimit)throw Error('동기화 용량이 부족합니다. 기타에서 저장 공간을 확인하세요.');
  state.grades=grades;gradeKind=f.kind;gradeSubject=f.subject;gradeMetric='점수';popup.close();commit('성적을 저장했습니다.')
  },g?ib('gradeRemove:'+id,'성적 삭제','remove','danger'):'')
 }
 function gradeChart(list){
- const rank=gradeMetric==='등급',rows=list.filter(r=>!rank||r.rank).slice(-12);
+ const rank=gradeMetric==='등급',rows=list.filter(r=>r.score!==null&&(!rank||r.rank)).slice(-12);
  if(!rows.length)return empty('chart',rank?'등급을 입력한 성적이 없습니다.':'첫 성적을 등록하세요.');
  const w=Math.max(340,rows.length*85),points=rows.map((r,i)=>{
  const v=rank?r.rank:Math.round(r.score/r.max*1000)/10;
@@ -1392,11 +1414,11 @@ function gradePage(){
  const names=[...new Set(items.map(x=>x.subject))];
  if(!names.includes(gradeSubject))gradeSubject=names[0]||'';
  const list=items.filter(r=>r.subject===gradeSubject);
- return `<div class="stack"><div class="row wrap split">${switcher(['내신','모의고사'],gradeKind,'gradeKind')}${btn('gradeEdit','성적 추가','plus','primary')}</div>
+ return `<div class="stack"><div class="row wrap split">${switcher(['내신','모의고사'],gradeKind,'gradeKind')}<div class="row wrap">${btn('gradeImport','성적 가져오기','','minor')}${btn('gradeEdit','성적 추가','plus','primary')}</div></div>
  <section class="card">${head('chart','성적 변화',switcher(['점수','등급'],gradeMetric,'gradeMetric'))}
  <div class="row wrap">${names.map((s,i)=>btn('gradeSubject:'+i,s,'',s===gradeSubject?'primary':'btn')).join('')}</div>${gradeChart(list)}</section>
  <section class="card">${head('book','시험 기록','<small>'+list.length+'건</small>')}
- ${list.reverse().map(r=>`<button class="listRow" data-a="gradeEdit:${r.id}"><div class="flex"><b>${esc(r.title)}</b><small>${r.date} · ${esc(r.subject)}</small></div><b>${r.score} / ${r.max}</b><small>${r.rank?r.rank+'등급':'—'}</small>${icon('edit',16)}</button>`).join('')||'<p class="hint">시험을 추가하면 과목별로 확인할 수 있습니다.</p>'}</section></div>`
+ ${list.reverse().map(r=>`<button class="listRow" data-a="gradeEdit:${r.id}"><div class="flex"><b>${esc(r.title)}</b><small>${r.date} · ${esc(r.subject)}</small></div><b>${r.score===null?'이수 P':r.score+' / '+r.max}</b><small>${r.rank?r.rank+'등급':'—'}</small>${icon('edit',16)}</button>`).join('')||'<p class="hint">시험을 추가하면 과목별로 확인할 수 있습니다.</p>'}</section></div>`
 }
 function bytesLabel(n){
  return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':n<1073741824?(n/1048576).toFixed(1)+' MiB':(n/1073741824).toFixed(2)+' GiB'
@@ -2158,6 +2180,7 @@ function action(cmd){
   case 'shortcuts':modal('학습 단축키',Object.entries(studyKeys).map(([code,[label]])=>`<p class="split"><span>${label}</span><kbd>Shift + ${code.slice(3)}</kbd></p>`).join('')+'<p class="split">단축키 안내<kbd>Shift + /</kbd></p>');break;
   case 'storageInfo':storageInfo();break;
   case 'installApp':installApp();break;
+  case 'gradeImport':importGrades();break;
   case 'gradeEdit':gradeEditor(k);break;
   case 'gradeKind':gradeKind=k;render();break;
   case 'gradeMetric':gradeMetric=k;render();break;
