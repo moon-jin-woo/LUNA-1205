@@ -246,6 +246,13 @@ footer{display:flex;align-items:center;gap:9px;margin-top:21px}
 .danger,#error{color:#ff95a5}.danger:hover{color:#ff99a2;background:#43232e}
 #error{font-size:.925rem}#error:not(:empty){margin-top:12px}
 #toast{pointer-events:none;position:fixed;bottom:28px;left:50%;transform:translate(-50%,15px);opacity:0;z-index:20;transition:.2s;max-width:min(90%,520px);width:max-content;background:#223448;color:#ecf7ff;border:1px solid #405671;font-weight:560;font-size:.94rem;box-shadow:0 12px 34px #0005;border-radius:12px;padding:13px 18px;text-align:center}
+#toast.visible button{pointer-events:auto;color:#ffda72;margin-left:8px;min-height:38px}
+.binLine{padding:12px 0;border-top:1px solid #383838;overflow-wrap:anywhere}
+.binLine small{display:block;margin-top:4px}.binLine .row{gap:6px}.binLine button{min-height:38px}
+.binLine .textbtn{color:#ffac9c}
+.prediction summary{line-height:1.7;min-height:40px;padding:6px 0}
+.prediction summary b{margin-inline:6px}
+@media(max-width:760px){#main .studyHead.studyTools{display:block}#main .studyTools>.row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:8px;gap:5px}#main .studyTools>.row button{grid-column:span 2;min-height:40px;padding:0;font-size:13px}#main .studyTools>.row button:nth-child(n+4){grid-column:span 3;grid-row:1}.binLine .row{width:100%}.binLine .row button{flex:1}}
 #toast.visible{opacity:1;transform:translate(-50%,0)}
 @media(min-width:1600px){:root{--side-w:246px;--head:82px;--pad:27px;--gap:24px}.hero{min-height:246px}.stats,.timer{min-height:222px}.quote{min-height:48px}.brand{padding-left:32px}.navitem{padding-left:23px}}
 @media(max-width:1280px){
@@ -895,7 +902,11 @@ function showPriceTimer(){
 }
 const popup=$('#modal');
 let toastTimeout;
-function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('visible'),3400)}
+function toast(t,undo=null){const el=$('#toast');el.textContent=t;el.classList.add('visible');clearTimeout(toastTimeout);if(typeof undo==='function'){
+ const button=document.createElement('button');button.type='button';button.className='textbtn';button.textContent='실행 취소';
+ button.onclick=()=>{if(!popup.open){button.remove();undo()}};el.append(button)
+ }
+ toastTimeout=setTimeout(()=>{el.classList.remove('visible');el.replaceChildren()},typeof undo==='function'?8000:3400)}
 function persist(){saved=remember(storeKey,{data:state,version,dirty});if(!saved)toast('브라우저 저장에 실패했습니다. 설정에서 백업해 주세요.');status()}
 function commit(msg=''){state.lastSaved=Date.now();dirty=hosted;persist();render();if(msg)toast(msg);if(hosted)sync()}
 function status(){
@@ -1541,7 +1552,8 @@ function predictionReport(rows){
  }
  const accuracy=list=>Math.round(100*list.reduce((s,r)=>s+Math.min(r.plan,r.actual)/Math.max(r.plan,r.actual),0)/list.length);
  const trail=[...daily].reverse().slice(-14);
- return `<details class="prediction"><summary>시간 예측 정확도　<b class="accent">${accuracy(rows)}%</b> · 과목별 오차 보기</summary>
+ return `<details class="prediction"><summary>시간 예측 정확도 <b class="accent">${accuracy(rows)}%</b> · 과목별 보기</summary>
+ <p class="hint">100%에 가까울수록 예상과 실제 시간이 비슷합니다. 예를 들어 30분을 예상하고 40분이 걸리면 75%입니다.</p>
  ${trail.length>1?`<div style="display:flex;overflow:auto;gap:10px;padding:14px 0">${trail.map(([date,list])=>`<div style="min-width:52px;text-align:center"><small>${accuracy(list)}%</small><div style="height:44px;display:flex;align-items:end;justify-content:center"><i style="background:#ffda72;width:14px;height:${accuracy(list)}%"></i></div><small>${brief(date)}</small></div>`).join('')}</div>`:''}
  ${[...groups].map(([name,list])=>{
  const mean=list.reduce((s,r)=>s+r.actual-r.plan,0)/list.length;
@@ -1560,25 +1572,32 @@ function trashList(){
 function binDelete(kind,id){
  const item=state[kind]?.find(x=>x.id===id);
  if(!item)return;
- const key=binKey();
- if(!key||!remember(key,[{id:uid(),kind,item,at:Date.now()},...trashList()].slice(0,30))){
+ const key=binKey(),binId=uid();
+ if(!key||!remember(key,[{id:binId,kind,item,at:Date.now()},...trashList()].slice(0,30))){
  toast('휴지통에 보관할 수 없어 삭제를 중단했습니다.');return
  }
  state[kind]=state[kind].filter(x=>x.id!==id);
  if(kind==='tasks'&&state.timer.task===id)state.timer.task='';
- commit('휴지통으로 이동했습니다.');
+ commit();
+ if(saved)toast(binTypes[kind]+'을 휴지통으로 옮겼습니다.',()=>{if(key===binKey()&&trashList().some(e=>e.id===binId))binAction(binId,true);else toast('현재 계정의 휴지통을 확인하세요.')});
 }
 function showBin(){
- const key=binKey(),entries=trashList();
- modal('휴지통',`<p class="hint">이 브라우저에서 삭제한 과업·학습 기록·일정·성적을 최근 30건까지 보관합니다. 다른 기기에 동기화되지 않으며 사이트 데이터를 지우면 사라집니다.</p>`+
- (entries.map(({id,item,kind,at})=>`<div class="split wrap" style="border-top:1px solid #383838;padding:12px 0;overflow-wrap:anywhere"><div class="flex"><b>${esc(item.title)}</b><br><small>${binTypes[kind]} · ${esc(item.subject||'')} · ${esc(item.date)} · 삭제 ${new Date(at).toLocaleDateString('ko-KR')}</small></div><div class="row">${btn('binRestore:'+id,'복구','','minor')}${btn('binPurge:'+id,'영구 삭제','','textbtn')}</div></div>`).join('')||'<p>휴지통이 비어 있습니다.</p>'));
+ const entries=trashList();
+ modal('휴지통 · '+entries.length+'건',`<small>이 브라우저에만 최근 30건을 보관합니다. 사이트 데이터를 지우면 함께 삭제됩니다.</small>`+
+ (entries.length?`<input type="search" id="binSearch" aria-label="휴지통 검색" placeholder="제목, 과목, 날짜로 검색">
+ <div id="binRows">${entries.map(({id,item,kind,at})=>`<div class="binLine"><div class="split wrap"><div class="flex"><b>${esc(item.title)}</b><small>${[binTypes[kind],item.subject,item.date].filter(Boolean).map(x=>esc(x)).join(' · ')}</small><small>${new Date(at).toLocaleDateString('ko-KR')} 삭제</small></div><div class="row">${btn('binRestore:'+id,'복구','','minor')}${btn('binPurge:'+id,'영구 삭제','','textbtn')}</div></div></div>`).join('')}</div><p id="binEmpty" role="status" hidden>일치하는 기록이 없습니다.</p>`:'<p>휴지통이 비어 있습니다.</p>'));
+ if(entries.length)$('#binSearch').oninput=e=>{
+ const q=e.target.value.trim().toLowerCase();let count=0;
+ for(const row of $('#binRows').children){row.hidden=!row.querySelector('.flex').textContent.toLowerCase().includes(q);if(!row.hidden)count++}
+ $('#binEmpty').hidden=count>0;
+ };
 }
 function binAction(id,restore){
  const key=binKey(),entry=trashList().find(x=>x.id===id);
  if(!key||!entry)return showBin();
  const {kind,item}=entry;
  const drop=()=>key===binKey()&&remember(key,trashList().filter(x=>x.id!==id));
- if(!restore)return confirmAction('영구 삭제','이 항목은 다시 복구할 수 없습니다.','영구 삭제',()=>{if(!drop())toast('삭제하지 못했습니다.');showBin()});
+ if(!restore)return confirmAction('영구 삭제','「'+item.title+'」을 영구 삭제하면 복구할 수 없습니다.','영구 삭제',()=>{if(!drop())toast('삭제하지 못했습니다.');showBin()});
  const current=state[kind]||[];
  if(current.some(x=>x.id===item.id))return toast('이미 같은 기록이 있습니다.');
  const next={...state,[kind]:[item,...current]};
@@ -1590,8 +1609,8 @@ function reviewRows(tasks,compact=false){
  const times=loggedTimes(compact?day:null),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
  const finished=rows.filter(r=>r.t.done&&r.actual>0&&!(state.timer.task===r.t.id&&timerMs()>0));
  const total=fn=>finished.reduce((v,r)=>v+fn(r),0),expected=total(r=>r.plan),actual=total(r=>r.actual);
- const summary=finished.length?`<div class="estimateTotals"><div>예상 합계<b>${timeLabel(expected)}</b></div><div>실제 합계<b>${timeLabel(actual)}</b></div><div>평균 절대 오차<b>${timeLabel(total(r=>Math.abs(r.actual-r.plan))/finished.length)}</b></div></div>
- <p class="hint">완료 ${finished.length}건 · ${differenceLabel(actual,expected)} · 예상보다 오래 걸린 과업 ${finished.filter(r=>r.actual>r.plan).length}건</p>`:'<p class="hint">예상 시간을 입력하고 과업 옆 ▶로 측정한 뒤 기록을 저장하세요. 완료한 과업부터 평균 오차를 계산합니다.</p>';
+ const summary=finished.length?`<div class="estimateTotals"><div>예상 합계<b>${timeLabel(expected)}</b></div><div>실제 합계<b>${timeLabel(actual)}</b></div><div>과업당 평균 차이<b>${timeLabel(total(r=>Math.abs(r.actual-r.plan))/finished.length)}</b></div></div>
+ <p class="hint">완료 ${finished.length}건 · ${actual===expected?'예상과 일치합니다.':'예상보다 '+timeLabel(Math.abs(actual-expected))+(actual>expected?' 더 걸렸습니다.':' 덜 걸렸습니다.')}</p>`:'<p class="hint">과업에 예상 시간을 입력하세요. 타이머 기록을 저장하거나 시간을 직접 입력한 뒤 과업을 완료하면 비교 결과가 표시됩니다.</p>';
  const ordered=compact?[...finished,...rows.filter(r=>!finished.includes(r))]:rows;
  return `<section class="card estimates">${head('clock',compact?'오늘 · 예상과 실제':'예상과 실제',compact?btn('logday:'+day,'상세 분석','next','textbtn'):btn('new:logs','기록 추가','plus','minor'))}
  ${summary}${predictionReport(finished)}
@@ -1605,7 +1624,7 @@ function reviewRows(tasks,compact=false){
  ${t.reflection?`<p class="hint">${esc(t.reflection)}</p>`:''}
  <div class="row estimateActions">${btn('recordTask:'+t.id,'시간 입력','plus','textbtn')}${btn('reflect:'+t.id,t.reflection?'회고 수정':'회고 작성','edit','textbtn')}</div></div>`
  }).join('')}
- <small>${compact?"오늘 과업에 오늘 저장한 기록 기준":"과업 날짜 기준"} · 여러 번 저장한 시간을 합산합니다. 평균 절대 오차는 과업마다 예상과 실제의 차이를 양수로 바꾸어 평균한 값입니다.</small></section>`
+ <small>${compact?"오늘 과업에 오늘 저장한 기록 기준":"과업 날짜 기준"} · 여러 번 저장한 시간을 합산합니다. 평균 차이는 초과와 단축을 모두 양수로 계산합니다.</small></section>`
 }
 function reflectTask(t){
  if(!t)return;
@@ -1641,7 +1660,7 @@ function dashboard(){
  const list=taskList(day),done=list.filter(t=>t.done).length;
  const events=state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time));
 
- return `<div class="page-head studyHead"><h1>학습</h1><div class="row">${btn('trash','휴지통','','textbtn')}${btn('shortcuts','단축키','','textbtn')}${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
+ return `<div class="page-head studyHead studyTools"><h1>학습</h1><div class="row">${btn('trash','휴지통','','textbtn')}${btn('shortcuts','단축키','','textbtn')}${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
  ${tabs.html}<div class="studyGrid tidyStudy">
  ${tabs.active?studySection(tabs.active):`<section class="card studyMonth">${monthGrid(true)}
  <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${btn('go:calendar','일정 관리','calendar','textbtn')}</div>
