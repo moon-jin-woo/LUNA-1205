@@ -642,6 +642,8 @@ body :focus-visible{outline:2px solid #ffdd74;outline-offset:3px}
 .gradePlot{overflow:auto;margin-top:18px}.gradePlot svg{display:block;margin:auto}.gradePlot text{font-size:11px;text-anchor:middle;fill:#c3c3c3}.gradePlot+small{display:block}
 @media(max-width:420px){.studyHead .row{gap:4px}.studyHead .row button{font-size:12px;padding-inline:7px}.studyHead .row button svg{display:none}}
 .sectionTabs{display:flex;gap:clamp(12px,2vw,30px);border-bottom:1px solid var(--line);margin:0 0 18px}
+@media(max-width:540px){.mergedStudy{flex-wrap:wrap;gap:6px}.mergedStudy>.row{gap:3px}.mergedStudy button svg{display:none}.mergedStudy>.row button{padding-inline:6px;font-size:12px}.mergedStudy h1{font-size:18px}}
+.studyFold{margin-top:16px}.studyFold summary{cursor:pointer;padding:14px 0;color:var(--gold-hi);border-top:1px solid var(--line)}
 .sectionTabs a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:0 5px;font-size:15px;text-decoration:none;color:#b6b6b6;border-bottom:2px solid transparent}
 .sectionTabs a[aria-current],.sectionTabs a:hover{color:var(--gold-hi);border-color:currentColor}
 #main .studyHead{margin-bottom:8px}
@@ -838,7 +840,10 @@ function elapsedText(ms){const s=Math.floor(Math.max(0,ms)/1000);return [Math.fl
 function duration(ms){let min=Math.floor(ms/60000);return min>59?Math.floor(min/60)+'시간'+(min%60?' '+(min%60)+'분':''):min?min+'분':ms>0?Math.floor(ms/1000)+'초':'0분'}
 const subjects=['자율 학습','국어','수학','영어','과학','사회','한국사','정보','물리학','화학','생명과학','지구과학','연구','기타'],kinds=['시험','과제','학사','개인'],phases=['준비','진행 중','완료','보류'];
 const routes={grades:['chart','성적 관리'],other:['four','기타'],home:['grid','홈'],overview:['grid','학습'],plan:['tasks','학습 계획'],analysis:['chart','학습 분석'],calendar:['calendar','일정 관리'],archive:['folder','아카이브'],weather:['weather','기상 관측'],market:['trend','금융 시장'],settings:['settings','시스템 설정']};
-function readRoute(){const h=location.hash.slice(1).split('/')[0];if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
+function readRoute(){
+ const alias={'#overview/review':'analysis','#other/manage':'settings','#other':'weather','#overview/manage':'plan'};
+ if(Object.hasOwn(alias,location.hash))return alias[location.hash];
+ const h=location.hash.slice(1).split('/')[0];if(h==='projects')return 'archive';return Object.hasOwn(routes,h)?h:'home'}
 let day=today(),page=readRoute(),planDay=day,calDay=day,period='day',reference=day,planFilter='전체',filter='',saved=true;
 let storeKey='luna1205:v1'+(hosted?'':'-portable');
 function load(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
@@ -1031,15 +1036,16 @@ function savedLabel(){
  return !saved?'기기 저장 실패':Number.isFinite(stamp)?'마지막 저장 · '+today(stamp)+' '+iso(stamp).slice(11,19)+' (한국 시간)':'저장 시각 미기록'
 }
 function render(){
+ const foldOpen=$('#main').dataset.route===location.hash?document.querySelector('.studyFold')?.open:null;$('#main').dataset.route=location.hash;
+
  queueMicrotask(dailyUpdate);
  const home=page==='home',main=$('#main');
  const prevScroll=$$('.space-list').map(x=>x.scrollTop);
  document.body.classList.toggle('on-home',home);
  $('#header').innerHTML=headerHTML();
- const top=home||page==='overview'||page==='other'||page==='archive'?'':`<div class="page-head"><div class="row"><a class="backspace" href="#${['weather','market'].includes(page)?'other':page==='settings'?'other/manage':page==='analysis'?'overview/review':'overview'}" title="이전 메뉴" aria-label="이전 메뉴">${icon('prev',21)}</a><h1>${routes[page][1]}</h1></div><div class="row">
- ${(state.timer.started||timerMs()>0)?'<button type="button" class="small-timer" data-a="go-timer"><span class="timerValue"></span></button>':''}
- ${ib('refresh','정보 새로고침','refresh',fetching?'spin':'',19)}${ib('go:settings','시스템 설정','settings','',20)}</div></div>`;
- main.innerHTML=top+({home:spaceHome,grades:gradePage,other:otherPage,overview:dashboard,plan:planPage,analysis:analysisPage,calendar:calendarPage,archive:archivePage,weather:weatherPage,market:marketPage,settings:settingsPage})[page]();
+ main.innerHTML=home?spaceHome():page==='archive'?archivePage():['weather','market','settings','other'].includes(page)?otherPage():dashboard();
+ if(foldOpen!=null&&$('.studyFold'))$('.studyFold').open=foldOpen;
+ if(!home&&!$('#timer')&&(state.timer.started||timerMs()>0))main.querySelector('.page-head')?.insertAdjacentHTML('afterend','<button type="button" class="small-timer" data-a="go-timer">집중 타이머 <span class="timerValue"></span></button>');
  if(page==="grades"&&$(".gradePlot"))$(".gradePlot").scrollLeft=$(".gradePlot").scrollWidth;
  if(home&&state.lastSaved)$('#main .lunar-scene').insertAdjacentHTML('beforeend','<div class="homeSave">'+savedLabel()+'</div>');
  if(!home)main.insertAdjacentHTML('beforeend','<div class="saveLine">'+savedLabel()+'</div>');
@@ -1268,7 +1274,7 @@ function eventRow(e){
  return `<button class="listRow" data-a="edit:events:${e.id}"><span class="dateblock">${brief(e.date)}</span><div class="flex"><b>${esc(e.title)}</b><small>${esc(e.kind)} · ${esc(e.time||'종일')}</small></div><span class="chip">${dDay(e.date)}</span>${icon('next',17)}</button>`
 }
 function scheduleMini(){
- return `<section class="card">${head('calendar','다가오는 일정',btn('go:calendar','전체 보기','','textbtn'))}${upcoming().slice(0,4).map(eventRow).join('')||empty('calendar','예정된 일정이 없습니다.','',btn('event-today','일정 추가','plus','minor'))}</section>`
+ return `<section class="card">${head('calendar','다가오는 일정')}${upcoming().map(eventRow).join('')||empty('calendar','예정된 일정이 없습니다.','',btn('event-today','일정 추가','plus','minor'))}</section>`
 }
 function weatherName(k){return k===0?'맑음':k===1?'대체로 맑음':k===2?'구름 조금':k===3?'흐림':k===45||k===48?'안개':k<60?'이슬비':k<70?'비':k<80?'눈':k<=82?'소나기':k<=86?'소낙눈':'뇌우'}
 function sky(k,night=false){
@@ -1284,7 +1290,7 @@ const num=(n,unit='')=>Number.isFinite(n)?Math.round(n)+unit:'—';
 function weatherCard(){
  const w=weatherPoint(),c=w?.current,s=state.settings,old=w&&(weatherError||Date.now()-w.stamp>3600000);
  const place=`<button class="textbtn location" data-a="city">${icon('pin',15)}${esc(s.city)}${icon('down',14)}</button>`;
- return head('weather','기상 현황',place)+(c?`<button class="weatherBody" data-a="go:weather" aria-label="기상 정보 자세히 보기">
+ return head('weather','기상 현황',place)+(c?`<button class="weatherBody" data-a="city" aria-label="기상 지역 변경">
  <div class="conditions">${sky(c.weather_code,!c.is_day)}<strong>${num(c.temperature_2m)}<sup>°C</sup></strong><div><b>${weatherName(c.weather_code)}</b><small>${old?'저장본 '+brief(today(w.stamp))+' ':''}${esc(c.time.slice(11,16))} 기준</small></div></div>
  <div class="wxStats">${[['drop','습도',num(c.relative_humidity_2m,'%')],['rain','강수 확률',num(w.rain,'%')],['wind','미세먼지',num(w.air?.pm10,' ㎍/㎥')]].map(([ic,label,value])=>`<div><span>${icon(ic,15)}${label}</span><b>${value}</b></div>`).join('')}</div></button>`:`<div class="empty">${weatherError?'기상 정보를 받지 못했습니다.':'기상 정보 조회 중…'}${btn('refresh','다시 조회','refresh','textbtn')}</div>`)
 }
@@ -1520,11 +1526,8 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installRequ
 window.addEventListener('appinstalled',()=>{installRequest=null;toast('LUNA-1205 설치가 완료되었습니다.')});
 if('serviceWorker' in navigator&&['http:','https:'].includes(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>toast('앱 설치 준비에 실패했습니다. 새로고침해 주세요.'));
 
-function sectionNav(root,links){
- const part=location.hash.split('/')[1]||'';
- const active=links.some(([id])=>part===id)?part:'';
- const html=`<nav class="sectionTabs" aria-label="${routes[root][1]} 세부 메뉴">${links.map(([id,label])=>`<a href="#${root}${id?'/'+id:''}" ${active===id?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
- return {active,html}
+function menuTabs(label,links,current){
+ return `<nav class="sectionTabs" aria-label="${label} 세부 메뉴">${links.map(([id,text])=>`<a href="#${id}" ${current===id?'aria-current="page"':''}>${text}</a>`).join('')}</nav>`
 }
 function questionInput(name,label,value){
  return input(label,name,value??'','number','min="0" max="999999" step="1" inputmode="numeric"')
@@ -1538,9 +1541,9 @@ function differenceLabel(actual,plan){
  const diff=Math.round((actual-plan)/1000)*1000;
  return diff?timeLabel(Math.abs(diff))+(diff>0?' 초과':' 단축'):'예상과 일치'
 }
-function loggedTimes(date){
+function loggedTimes(date,end=date){
  const map=new Map();
- for(const l of state.logs)if(l.taskId&&(!date||l.date===date))map.set(l.taskId,(map.get(l.taskId)||0)+l.ms);
+ for(const l of state.logs)if(l.taskId&&(!date||(l.date>=date&&l.date<=end)))map.set(l.taskId,(map.get(l.taskId)||0)+l.ms);
  return map
 }
 function predictionReport(rows){
@@ -1607,14 +1610,14 @@ function binAction(id,restore){
  state[kind]=next[kind];popup.close();commit('기록을 복구했습니다.');
  if(saved)drop();
 }
-function reviewRows(tasks,compact=false){
- const times=loggedTimes(compact?day:null),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
+function reviewRows(tasks,start,end){
+ const times=loggedTimes(start,end),rows=tasks.filter(t=>t.minutes>0).map(t=>({t,plan:t.minutes*60000,actual:times.get(t.id)||0})).sort((a,b)=>b.t.date.localeCompare(a.t.date));
  const finished=rows.filter(r=>r.t.done&&r.actual>0&&!(state.timer.task===r.t.id&&timerMs()>0));
  const total=fn=>finished.reduce((v,r)=>v+fn(r),0),expected=total(r=>r.plan),actual=total(r=>r.actual);
  const summary=finished.length?`<div class="estimateTotals"><div>예상 합계<b>${timeLabel(expected)}</b></div><div>실제 합계<b>${timeLabel(actual)}</b></div><div>과업당 평균 차이<b>${timeLabel(total(r=>Math.abs(r.actual-r.plan))/finished.length)}</b></div></div>
  <p class="hint">완료 ${finished.length}건 · ${actual===expected?'예상과 일치합니다.':'예상보다 '+timeLabel(Math.abs(actual-expected))+(actual>expected?' 더 걸렸습니다.':' 덜 걸렸습니다.')}</p>`:'<p class="hint">과업에 예상 시간을 입력하세요. 타이머 기록을 저장하거나 시간을 직접 입력한 뒤 과업을 완료하면 비교 결과가 표시됩니다.</p>';
- const ordered=compact?[...finished,...rows.filter(r=>!finished.includes(r))]:rows;
- return `<section class="card estimates">${head('clock',compact?'오늘 · 예상과 실제':'예상과 실제',compact?btn('logday:'+day,'상세 분석','next','textbtn'):btn('new:logs','기록 추가','plus','minor'))}
+ const ordered=rows;
+ return `<section class="card estimates">${head('clock','예상과 실제')}
  ${summary}${predictionReport(finished)}
  ${ordered.map(({t,plan,actual})=>{
  const complete=t.done&&actual>0&&!(state.timer.task===t.id&&timerMs()>0);
@@ -1637,19 +1640,9 @@ function reflectTask(t){
  })
 }
 
-function studySection(part){
- if(part==='school')return `${examPanel()}<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>`;
- if(part==='review'){
- const subjects=new Map();
- for(const l of state.logs)if(l.date===day)subjects.set(l.subject,(subjects.get(l.subject)||0)+l.ms);
- if(pendingMs(day))subjects.set(state.timer.subject,(subjects.get(state.timer.subject)||0)+pendingMs(day));
- return `${stats()}<section class="card">${head('chart','오늘의 과목별 학습 시간',btn('logday:'+day,'상세 분석','next','textbtn'))}
- ${[...subjects].sort((a,b)=>b[1]-a[1]).map(([name,ms])=>`<div class="subjectStats split">${tag(name)}<b>${duration(ms)}</b></div>`).join('')||'<p class="hint">오늘 기록한 학습 시간이 없습니다.</p>'}</section>
- <div class="heatWide">${reviewRows(state.tasks.filter(t=>t.date===day),true)}</div><div class="heatWide">${heatmap()}</div>`;
- }
- return `${scheduleMini()}<section class="card">${head('tasks','과업 관리')}${settingsStudy()}<div class="line"></div>${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">과업 추가에서 반복 주기를 선택하세요.</p>'}</section>`
+function repeatPanel(){
+ return `<section class="card">${head('tasks','반복 과업')}${settingsStudy()}${state.tasks.filter(t=>t.repeat).map(t=>btn('edit:tasks:'+t.id,repeatName(t.repeat)+' · '+t.title,'edit','listRow')).join('')||'<p class="hint">등록된 반복 과업이 없습니다.</p>'}</section>`
 }
-function repeatName(v){return ({daily:'매일',weekday:'평일',weekly:'매주'})[v]||''}
 function taskExtras(x){
  return sel('우선순위','priority',['높음','보통','낮음'],x.priority||'보통')+sel('반복','repeat',[['','반복 안 함'],['daily','매일'],['weekday','평일'],['weekly','매주 같은 요일']],x.repeat||'')+
  sel('관련 시험','exam',[['','없음'],...state.events.filter(e=>e.kind==='시험').map(e=>[e.id,e.title+' · '+brief(e.date)])],x.exam||'')+
@@ -1658,26 +1651,32 @@ function taskExtras(x){
 }
 
 function dashboard(){
- const tabs=sectionNav('overview',[['','오늘'],['school','시험·시간표'],['review','학습 통계'],['manage','일정·반복']]);
+ const current=page==='grades'||page==='analysis'?page:location.hash==='#overview/school'?'overview/school':'overview';
+ const title=`<div class="page-head studyHead mergedStudy"><h1>학습</h1><div class="row wrap">${btn('shortcuts','단축키','','textbtn')}${btn('alerts','알림','bell','textbtn')}${current==='overview'?btn('home-task','과업 추가','plus','primary')+btn('new:events','일정 추가','plus'):''}</div></div>
+ ${menuTabs('학습',[['overview','오늘'],['analysis','학습 통계'],['grades','성적 관리'],['overview/school','시간표']],current)}`;
+ if(current==='grades')return title+'<div class="stack">'+(gradeKind==='내신'?examPanel():'')+gradePage()+'</div>';
+ if(current==='analysis')return title+analysisPage();
+ if(current==='overview/school')return title+`<section class="card">${head('grid','학교 시간표',btn('school','시간표 편집','edit','minor'))}<div id="schoolView">${schoolTable()}</div></section>`;
  const list=taskList(day),done=list.filter(t=>t.done).length;
  const events=state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time));
 
- return `<div class="page-head studyHead studyTools"><h1>학습</h1><div class="row">${btn('trash','휴지통','','textbtn')}${btn('shortcuts','단축키','','textbtn')}${btn('go:grades','성적 관리','','minor')}${btn('home-task','과업 추가','plus','primary')}${btn('new:events','일정 추가','plus')}</div></div>
- ${tabs.html}<div class="studyGrid tidyStudy">
- ${tabs.active?studySection(tabs.active):`<section class="card studyMonth">${monthGrid(true)}
- <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${btn('go:calendar','일정 관리','calendar','textbtn')}</div>
- <div class="studyEvents">${events.map(eventRow).join('')||'<p class="hint">등록된 일정이 없습니다.</p>'}</div></section>
- <section class="card studyTasks">${head('tasks','오늘의 과업',btn('go:plan','학습 계획','next','textbtn'))}
+ return `${title}<div class="studyGrid tidyStudy"><section class="card studyMonth">${monthGrid(true)}
+ <div class="split studyDate"><b>${md(calDay)} ${days[dow(calDay)]}요일</b>${calDay===day?'':btn('cal-task','과업 추가','plus','textbtn')}</div>
+ <div class="studyEvents">${events.map(eventRow).join('')||'<p class="hint">등록된 일정이 없습니다.</p>'}${calDay===day?'':taskList(calDay).map(taskRow).join('')}</div></section>
+ <section class="card studyTasks">${head('tasks','오늘의 과업')}
  <div class="split"><span class="hint">${md(day)} · ${days[dow(day)]}요일</span><b>${done} / ${list.length} 완료</b></div>
  <div class="bar"><i style="width:${100*done/(list.length||1)}%"></i></div>
  <small class="accent" id="planLeft"></small><div class="studyRows">${list.map(taskRow).join('')||'<div class="studyEmpty">'+icon('tasks',32)+'<p>오늘 등록한 과업이 없습니다.</p>'+'</div>'}</div></section>
- ${timerCard()}`}</div>`
+ ${timerCard()}</div>
+ <details class="studyFold" ${page==='plan'||page==='calendar'?'open':''}><summary>주간 계획 · 일정 및 반복 과업</summary>
+ <div class="cols"><div class="stack">${agenda()}${lateTasks()}</div><div class="stack">${repeatPanel()}${scheduleMini()}
+ <section class="card">${head('calendar','일정 파일')}<div class="row wrap">${btn('load-cal','일정 가져오기')}${btn('export-cal','일정 내보내기')}</div></section></div></div></details>`
 }
 
 function switcher(labels,current,action,values=labels){return `<div class="switch">${labels.map((s,i)=>btn(action+':'+values[i],s,'',current===values[i]?'on':'')).join('')}</div>`}
-function planPage(){
+function lateTasks(){
  const incomplete=state.tasks.filter(t=>t.date<day&&!t.done).sort((a,b)=>a.date.localeCompare(b.date));
- return `<div class="cols"><div class="stack">${agenda()}<section class="card">${head('tasks','지난 미완료 과업')}${incomplete.map(t=>`<div class="late"><small>${brief(t.date)}</small>${taskRow(t)}${btn('move:'+t.id,'오늘로','','minor')}</div>`).join('')||'<p class="hint">지난 날짜의 미완료 과업이 없습니다.</p>'}</section></div><div class="stack">${timerCard()}${scheduleMini()}</div></div>`
+ return `<section class="card">${head('tasks','지난 미완료 과업')}${incomplete.map(t=>`<div class="late"><small>${brief(t.date)}</small>${taskRow(t)}${btn('move:'+t.id,'오늘로','','minor')}</div>`).join('')||'<p class="hint">지난 날짜의 미완료 과업이 없습니다.</p>'}</section>`
 }
 function bars(start,count){
  const values=Array.from({length:count},(_,i)=>studyMs(add(start,i)));
@@ -1701,11 +1700,11 @@ function analysisPage(){
  const groups=[...sum.entries()].sort((a,b)=>b[1]-a[1]);
  const label=period==='month'?start.slice(0,4)+'년 '+(+start.slice(5,7))+'월':count===1?md(start)+' '+days[dow(start)]+'요일':brief(start)+' – '+brief(end);
  return `<div class="stack"><div class="split filters">${switcher(['일간','주간','월간'],period,'period',['day','week','month'])}<div class="row">${ib('period-prev','이전 기간','prev')}<b>${label}</b>${ib('period-next','다음 기간','next')}${btn('now','오늘','','minor')}</div></div>
- <div class="cols"><section class="card">${head('chart','학습 시간',btn('new:logs','기록 추가','plus','minor'))}
+ <div class="cols">${count===1&&start===day?stats():`<section class="card">${head('chart','학습 시간',btn('goal','목표 설정','tune','textbtn'))}
  <strong class="total">${duration(total)}</strong><div class="hint">과업 완료 ${tasks.filter(t=>t.done).length} / ${tasks.length}건 · 하루 목표 ${duration(state.settings.goal*60000)}</div>
  ${count>1?bars(start,count):`<div class="bar mt"><i style="width:${Math.min(100,total/(state.settings.goal*600))}%"></i></div>`}
- </section><section class="card">${head('book','과목별 학습 시간')}${groups.map(([s,v])=>`<div class="subjectStats"><div class="split">${tag(s)}<b>${duration(v)}</b></div><div class="bar"><i style="background:${subjectColor(s)};width:${100*v/total}%"></i></div></div>`).join('')||empty('book','기록된 학습 시간이 없습니다.')}</section></div>
- ${reviewRows(tasks)}<section class="card">${head('clock','학습 기록',btn('csv','CSV 내보내기','','textbtn'))}${logs.map(l=>`<button class="listRow" data-a="edit:logs:${l.id}"><small>${brief(l.date)}</small>${tag(l.subject)}<div class="flex"><b>${esc(l.title)}</b></div><b>${duration(l.ms)}</b>${icon('edit',16)}</button>`).join('')||empty('stop','저장된 기록이 없습니다.','타이머에서 기록을 누르거나 학습 시간을 직접 추가하세요.')}</section></div>`
+ </section>`}<section class="card">${head('book','과목별 학습 시간')}${groups.map(([s,v])=>`<div class="subjectStats"><div class="split">${tag(s)}<b>${duration(v)}</b></div><div class="bar"><i style="background:${subjectColor(s)};width:${100*v/total}%"></i></div></div>`).join('')||empty('book','기록된 학습 시간이 없습니다.')}</section></div>
+ ${reviewRows(tasks,start,end)}${heatmap()}<section class="card">${head('clock','학습 기록',btn('new:logs','기록 추가','plus','minor')+btn('csv','CSV','','textbtn'))}${logs.map(l=>`<button class="listRow" data-a="edit:logs:${l.id}"><small>${brief(l.date)}</small>${tag(l.subject)}<div class="flex"><b>${esc(l.title)}</b></div><b>${duration(l.ms)}</b>${icon('edit',16)}</button>`).join('')||empty('stop','저장된 기록이 없습니다.','타이머에서 기록을 누르거나 학습 시간을 직접 추가하세요.')}</section></div>`
 }
 function monthGrid(compact=false){
  const start=shiftMonth(calDay,0),offset=dow(start),n=diff(shiftMonth(calDay,1),start);
@@ -1717,16 +1716,10 @@ function monthGrid(compact=false){
  return `<div class="head"><h2>${start.slice(0,4)}년 ${+start.slice(5,7)}월</h2><div class="row">${ib('cal-prev','이전 달','prev')}${btn('cal-now','오늘','','minor')}${ib('cal-next','다음 달','next')}</div></div>
  <div class="calGrid">${days.map(d=>'<small>'+d+'</small>').join('')}${cells}</div>`
 }
-function calendarPage(){
- return `<div class="cols"><div class="stack"><section class="card calendar">${monthGrid()}</section>
- <section class="card">${head('calendar','Google 캘린더')}<div class="row wrap">${btn('load-cal','일정 가져오기')}${btn('export-cal','일정 내보내기')}</div></section></div>
- <div class="stack"><section class="card">${head('calendar',md(calDay)+' '+days[dow(calDay)]+'요일',btn('new:events','일정','plus','minor'))}
- ${state.events.filter(e=>e.date===calDay).sort((a,b)=>a.time.localeCompare(b.time)).map(eventRow).join('')||'<p class="hint">일정이 없습니다.</p>'}
- <div class="line"></div>${head('tasks','학습 과업',btn('cal-task','과업','plus','minor'))}${taskList(calDay).map(taskRow).join('')||'<p class="hint">등록된 과업이 없습니다.</p>'}</section>${scheduleMini()}</div></div>`
-}
 function archivePage(){
  return `<div class="page-head studyHead libraryHead"><h1>아카이브</h1><div class="row">${btn('new:projects','프로젝트 추가','plus','primary')}${btn('new:docs','자료 추가','plus')}</div></div>
- <input type="search" id="search" placeholder="제목, 태그, 본문, 참고 문헌 검색" aria-label="아카이브 검색" value="${esc(filter)}">
+ ${menuTabs('아카이브',[['archive','진행 중'],['archive/done','완료']],location.hash==='#archive/done'?'archive/done':'archive')}
+ <input type="search" id="search"  placeholder="제목, 태그, 본문, 참고 문헌 검색" aria-label="아카이브 검색" value="${esc(filter)}">
  <div id="documents">${docList()}</div>`
 }
 function shelfBooks(done){
@@ -1782,7 +1775,7 @@ for(const type of ['dragover','drop'])document.addEventListener(type,e=>{
 document.addEventListener('dragend',clearDrag);
 function docList(){
  const query=filter.trim().toLowerCase().replace(/^#/,'');
- return [false,true].map(done=>{
+ return [location.hash==='#archive/done'].map(done=>{
   const items=shelfBooks(done)
  .filter(({key,x})=>[entity[key],x.title,x.subject,x.note,x.url,x.attachment?.name,x.tags,x.report,x.refs,...(x.pages||[]).map(p=>p.title+" "+p.body)].join(' ').toLowerCase().includes(query));
   return `<section class="shelf"><h2>${icon(done?'archiveBox':'book',19)}${done?'완료':'진행 중'} <small>${items.length}권</small>${items.length>1&&!query?btn('sortShelf:'+Number(done),'순서 변경','tune','minor'):''}</h2>
@@ -1944,25 +1937,10 @@ function watchSummary(){
  (state.settings.watch.map(positionRow).join('')||empty('trend','등록된 관심 종목이 없습니다.',api?'종목 추가에서 관심 주식을 등록하세요.':'시세 API를 연결하면 관심 종목을 추가할 수 있습니다.'));
 }
 function otherPage(){
- const tabs=sectionNav('other',[['','날씨·시세·알림'],['manage','계정·저장 공간']]);
- const due=upcoming().filter(e=>diff(e.date,day)<=7),tasks=state.tasks.filter(t=>!t.done&&t.date<=day);
- const link=(action,label,value)=>`<button class="listRow setting" data-a="${action}"><b>${label}</b><span>${value}</span>${icon('next',17)}</button>`;
- return `<div class="page-head studyHead"><h1>기타</h1><div class="row">${btn('refresh','새로고침','refresh','primary')}${btn('go:settings','시스템 설정','settings')}</div></div>
- ${tabs.html}<div class="studyGrid otherGrid">
- ${tabs.active===''?`
- <section class="card"><div id="currentWeather">${weatherCard()}</div><div id="otherForecast">${forecastStrip()}</div></section>
- <section class="card" id="ticker">${financeRows()}</section>
- <section class="card">${head('bell','알림',btn('alerts','전체 보기','next','textbtn'))}
- ${link('alerts','오늘까지 미완료 과업',tasks.length+'건')}${link('go:calendar','7일 이내 일정',due.length+'건')}
- ${due.slice(0,2).map(eventRow).join('')||tasks.slice(0,2).map(taskRow).join('')}</section>
- <section class="card" id="otherWatch">${watchSummary()}</section>
- `:`<section class="card">${head('settings','계정 관리',btn('screen-pass','비밀번호 설정','','minor'))}
- ${link('go:settings','운영자',esc(state.settings.name))}
- <div class="listRow split"><b>동기화 상태</b><button id="status" data-a="sync-status"></button></div></section>
- <section class="card">${head('cloud','데이터와 백업',btn('go:settings','설정 보기','next','textbtn'))}
- ${link('trash','휴지통','삭제 기록 복구')}${link('backup','백업 저장','기기에 저장')}${link('restore','백업 복원','파일 선택')}</section>
- ${storagePanel()}<section class="card">${head('grid','앱 설치')}<p class="hint">LUNA-1205를 독립 창으로 실행합니다. 로그인과 동기화에는 인터넷 연결이 필요합니다.</p><div class="mt">${btn('installApp',installedMode()?'앱으로 실행 중':'앱 설치','plus','primary')}</div></section>`}
- </div>`
+ const current=page==='other'?'weather':page;
+ return `<div class="page-head studyHead"><h1>기타</h1></div>
+ ${menuTabs('기타',[['weather','날씨'],['market','금융'],['settings','설정']],current)}
+ ${current==='settings'?settingsPage():current==='market'?marketPage():weatherPage()}`;
 }
 function weatherPage(){
  const w=weatherPoint(),c=w?.current,d=w?.daily;
@@ -1995,11 +1973,12 @@ function marketPage(){
 function settingsPage(){
  const s=state.settings;
  const item=(name,action,label)=>`<button class="listRow setting" data-a="${action}"><b>${name}</b><span>${esc(label)}</span>${icon('next',17)}</button>`;
- return `<div class="cols equal"><div class="stack"><section class="card">${head('settings','개인 설정')}${item('screen-pass','비밀번호 설정','계정 로그인')}${item('운영자','profile',s.name)}${item('하루 학습 목표','goal',duration(s.goal*60000))}${item('기상 지역','city',s.city)}<div class="listRow split">기준 시간대 <span>한국 표준시 (UTC+9)</span></div><div class="listRow split">프로그램 버전 <span>LUNA-1205 v1.0</span></div></section>
+ return `<div class="cols equal"><div class="stack"><section class="card">${head('settings','개인 설정')}${item('비밀번호 설정','screen-pass','계정 로그인')}${item('운영자','profile',s.name)}${item('하루 학습 목표','goal',duration(s.goal*60000))}${item('기상 지역','city',s.city)}<div class="listRow split">기준 시간대 <span>한국 표준시 (UTC+9)</span></div><div class="listRow split">프로그램 버전 <span>LUNA-1205 v1.0</span></div></section>
  <section class="card">${head('grid','화면 구성')}${[['showWeather','기상 현황'],['showMarket','금융 시장']].map(([k,name])=>`<label class="listRow split">${name}<input type="checkbox" class="toggle" data-pref="${k}" ${s[k]?'checked':''}></label>`).join('')}</section></div>
- <div class="stack"><section class="card">${head('cloud','데이터와 백업')}<p class="hint">${!hosted?'이 브라우저에만 기록을 저장합니다. 파일을 옮기거나 브라우저 데이터를 지우기 전에 백업하세요.':conflict?'기기와 온라인 저장본이 다릅니다. 백업 후 사용할 기록을 선택하세요.':disconnected?'연결이 끊겨 기기에 보관 중입니다. 다시 연결하면 동기화를 시도합니다.':'개인 기록을 이 기기에 저장하고 로그인한 계정에 동기화합니다. 단독 HTML과는 백업 파일로 기록을 옮길 수 있습니다.'}</p>
+ <div class="stack"><section class="card">${head('cloud','데이터와 백업')}<p class="hint">${!hosted?'브라우저 데이터를 지우기 전에 백업하세요.':conflict?'기기와 온라인 저장본이 다릅니다. 백업 후 사용할 기록을 선택하세요.':disconnected?'연결이 끊겨 기기에 보관 중입니다. 다시 연결하면 동기화를 시도합니다.':'개인 기록을 이 기기에 저장하고 로그인한 계정에 동기화합니다. 단독 HTML과는 백업 파일로 기록을 옮길 수 있습니다.'}</p>
  <small class="backupHint">백업에는 학습 기록과 설정이 포함됩니다. 첨부파일 원본은 별도로 보관하세요.</small><div class="row wrap">${btn('trash','휴지통','','minor')}${btn('backup','백업 저장','save')}${btn('restore','백업 복원','folder')}${hosted?btn(conflict?'resolve':'sync',conflict?'저장본 선택':'동기화','refresh','minor'):''}</div>
  <div class="line"></div>${item('Google 캘린더','go:calendar','일정 파일 연동')}${item('Google 드라이브','new:docs','링크 보관')}</section>
+ ${storagePanel()}<section class="card">${head('grid','앱 설치',btn('installApp',installedMode()?'설치 상태':'설치 방법','','minor'))}</section>
  <section class="card">${head('info','LUNA-1205')}<p class="hint">홈 배경 · 다누리가 달 상공 119 km에서 촬영한 지구<br>2022년 12월 31일 · 한국항공우주연구원<br>학습 현황의 달 사진 · NASA 과학시각화 스튜디오<br>기상 · Open-Meteo, CAMS<br>시세 · 네이버페이 증권, Frankfurter<br>서체 · Luna Round KR (나눔스퀘어라운드 기반), 프리텐다드, Space Grotesk, Luna Numeric</p><a href="https://science.nasa.gov/moon/moon-phases/" target="_blank" rel="noopener" class="source">달의 위상 알아보기</a></section></div></div>`
 }
 
@@ -2119,6 +2098,10 @@ function edit(key,id='',prefill={}){
    if(!(data.ms>0&&data.ms<=DAY))throw Error('1초 이상 24시간 이하로 입력하세요.');reference=f.date
   }
   if(orig)Object.assign(orig,data);else state[key].unshift(data);
+  if(page==='archive'&&['docs','projects'].includes(key)){
+   filter='';const route=data.phase==='완료'?'archive/done':'archive';
+   if(location.hash!=='#'+route)location.hash=route;
+  }
   popup.close();commit(key==='projects'&&data.phase==='완료'?'아카이브의 완료 책장에 저장했습니다.':entity[key]+(id?' 수정 완료':' 추가 완료'))
  },id?ib('delete:'+key+':'+id,'삭제','remove','danger')+(key==='tasks'?btn('copyTask:'+id,'복사','','minor'):''):'');
  if(key==='projects'){
@@ -2296,7 +2279,7 @@ function alerts(){
 }
 const studyKeys={
  KeyF:['통합 검색','findRecords'],KeyT:['오늘 과업 추가','home-task'],KeyE:['일정 추가','new:events'],
- KeyS:['학습 첫 화면','go:overview'],KeyR:['오늘의 학습 통계','go:overview/review'],
+ KeyS:['학습 첫 화면','go:overview'],KeyR:['오늘의 학습 통계','todayStats'],
  KeyL:['학습 기록 추가','new:logs']
 };
 document.addEventListener('keydown',e=>{
@@ -2409,15 +2392,16 @@ function action(cmd){
    if(state.timer.task===k)return runTimer();
    if(timerMs()||state.timer.started)return toast('측정 중인 시간을 먼저 기록하거나 초기화하세요.');
    state.timer=blankTimer(t.subject,t.id);runTimer();
-   if(!['home','plan','overview'].includes(page))go('plan');break
+   if(page!=='home'&&!$('#timer'))go('overview');break
   }
+  case 'todayStats':period='day';reference=day;go('analysis');break;
   case 'logday':period='day';reference=k;go('analysis');break;
   case 'period':period=k;render();break;
-  case 'now':reference=day;render();break;
+  case 'now':period='day';reference=day;render();break;
   case 'period-prev':case 'period-next':{const delta=a==='period-prev'?-1:1;reference=period==='month'?shiftMonth(reference,delta):add(reference,delta*(period==='week'?7:1));render();break}
-  case 'cal':calDay=k;render();break;
+  case 'cal':calDay=planDay=k;render();break;
   case 'cal-prev':case 'cal-next':calDay=shiftMonth(calDay,a==='cal-prev'?-1:1);render();break;
-  case 'cal-now':calDay=day;render();break;
+  case 'cal-now':calDay=planDay=day;render();break;
   case 'cal-task':edit('tasks','',{date:calDay});break;
   case 'sortShelf':arrangeBooks(k==='1');break;
   case 'volume':openBook(k,id);break;
@@ -2460,7 +2444,7 @@ document.addEventListener('submit',e=>{
  if(!title)return toast('과업명을 입력하세요.');
  state.tasks.unshift({id:uid(),date:planDay,title,subject:'자율 학습',minutes:0,note:'',done:false});planFilter='전체';commit('과업을 추가했습니다.');$('#quickTask input')?.focus({preventScroll:true})
 });
-window.addEventListener('hashchange',()=>{page=readRoute();if(popup.open)popup.close();document.body.classList.remove('menu-open');if(['home','overview'].includes(page))planDay=day;render();window.scrollTo(0,0)});
+window.addEventListener('hashchange',()=>{page=readRoute();if(location.hash==='#overview/review'){period='day';reference=day}if(popup.open)popup.close();document.body.classList.remove('menu-open');if(['home','overview'].includes(page))planDay=day;render();window.scrollTo(0,0)});
 window.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('menu-open')});
 window.addEventListener('storage',e=>{
  if(e.key!==storeKey)return;
